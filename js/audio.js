@@ -45,6 +45,16 @@ export function stop() {
   if (current) { current(); current = null; }
 }
 
+// A clip that isn't in audio/ (a conversation reply). `text` moves the character's mouth.
+export function playUrl(url, text) {
+  stop();
+  if (!el) { el = new Audio(); el.preload = 'auto'; }
+  el.src = url; el.playbackRate = 1;
+  el.onended = el.onerror = () => { current = null; setTalking(text, false); };
+  el.onplaying = () => setTalking(text, true);
+  el.play().catch(() => setTalking(text, false));
+}
+
 export function play(text, { voice = DEFAULT_VOICE, slow = false } = {}) {
   stop();
   return new Promise((resolve) => {

@@ -10,6 +10,7 @@ import * as siLetters from './letters.js';
 import * as uzLetters from './uz-letters.js';
 import * as taLetters from './ta-letters.js';
 import * as uzExtra from './uz-extra.js';
+import { TALKS as uzTalks } from './uz-talk.js';
 import { uzLatin } from '../js/translit.js';
 
 export const COURSES = {
@@ -29,7 +30,7 @@ export const COURSES = {
   uz: {
     ...uz, ...uzLetters, ...uzExtra, id: 'uz',
     // The varied lesson mix (js/session.js): more exercise types, using CHATS and ENDINGS from data/uz-extra.js.
-    mix: true, faces: ['dilnoza', 'ona', 'qiz', 'aliya'],
+    mix: true, TALKS: uzTalks, faces: ['dilnoza', 'ona', 'qiz', 'aliya'],
     name: 'Uzbek', native: 'Ўзбекча', lang: 'uz-Cyrl', speechLang: 'uz-UZ', script: 'cyrillic',
     mark: 'Ў', currency: 'сўм', color: '#0E8FB0', cast: { kumari: 'dilnoza', nimal: 'aziz', amma: 'ona', thaththa: 'ota', putha: 'ogil', duva: 'qiz', grandpa: 'bobo', grandma: 'buvi' },
     tagline: 'everyday spoken Uzbek, written in Cyrillic — the way people talk at home, over tea and at the bazaar',

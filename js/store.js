@@ -327,24 +327,26 @@ export function recordSession(r) {
   for (const [id, good] of Object.entries(r.items || {})) state.srs[id] = review(state.srs[id], good, now);
   for (const [ch, good] of Object.entries(r.letters || {})) state.letters[ch] = review(state.letters[ch], good, now);
   recordMisses(r.missed || [], r.hits || [], now);
+  for (const s of r.said || []) Object.assign(state.misses[s.key], { si: s.si, en: s.en }); // corrections carry their own text
   if (r.kind === 'review' && r.nodeId) state.claims['unit:' + r.nodeId] = state.claims['unit:' + r.nodeId] || now;
   if (dayTotals().xp >= (state.profile.goal || 20)) state.claims['goal:' + today()] = state.claims['goal:' + today()] || now;
   save();
 }
 
 // ---------- my mistakes
-// A key is a word id, a sentence id, "end:<stem>+<ending>" or "chat:<prompt>><reply>". Getting one right in two
+// A key is a word id, a sentence id, "end:<stem>+<ending>", "chat:<prompt>><reply>" or "said:<course>:<corrected line>". Getting one right in two
 // later sessions clears it. Cleared entries are kept (ok >= CLEAR_AFTER) so another device can't bring them back.
 export const CLEAR_AFTER = 2;
 function recordMisses(missed, hits, now) {
-  for (const k of new Set(missed)) state.misses[k] = { n: (state.misses[k]?.n || 0) + 1, at: now, ok: 0, last: now };
+  for (const k of new Set(missed)) state.misses[k] = { ...state.misses[k], n: (state.misses[k]?.n || 0) + 1, at: now, ok: 0, last: now };
   for (const k of new Set(hits)) {
     const m = state.misses[k];
     if (!missed.includes(k) && m && m.ok < CLEAR_AFTER) state.misses[k] = { ...m, ok: m.ok + 1, last: now };
   }
 }
 // What a key stands for in the current course, or null if it belongs to another one.
-export function missInfo(key) {
+export function missInfo(key, m = state.misses[key]) {
+  if (key.startsWith('said:')) return key.startsWith(`said:${COURSE.id}:`) && m?.si ? { kind: 'said', si: m.si, en: m.en || '' } : null;
   if (key.startsWith('end:')) {
     const w = (COURSE.ENDINGS || []).find(x => key === `end:${x.stem}+${x.end}`);
     return w ? { kind: 'ending', word: w, si: w.stem + w.end, en: w.en } : null;
@@ -359,7 +361,7 @@ export function missInfo(key) {
 }
 // Open mistakes in this course, most often missed first.
 export function activeMisses() {
-  return Object.entries(state.misses).filter(([, m]) => m.ok < CLEAR_AFTER).map(([key, m]) => ({ key, ...m, info: missInfo(key) }))
+  return Object.entries(state.misses).filter(([, m]) => m.ok < CLEAR_AFTER).map(([key, m]) => ({ key, ...m, info: missInfo(key, m) }))
     .filter(m => m.info).sort((a, b) => b.n - a.n || b.at - a.at);
 }
 export function clearMiss(key) {

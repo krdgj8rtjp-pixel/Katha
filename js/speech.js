@@ -110,6 +110,13 @@ export function grade(target, heardOptions) {
   return best;
 }
 
+// What was said, as text, with nothing to compare it to (conversations).
+export async function hear(blob) {
+  const { wav, seconds } = await toWav16k(blob);
+  if (seconds < 0.3) return '';
+  return (await transcribe(wav, COURSE.speechLang)).text || '';
+}
+
 export async function checkRecording(blob, target) {
   const { wav, seconds } = await toWav16k(blob);
   if (seconds < 0.3) return { score: 0, hits: [], heard: '', empty: true };

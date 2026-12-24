@@ -17,6 +17,7 @@ import { strength } from './srs.js';
 import { buildLesson, buildUnitReview, buildPractice, MISTAKES_PER_SESSION, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, caps, item, sent, nodeById } from './session.js';
 import { runSession } from './player.js';
 import { runStory } from './story.js';
+import { runTalk } from './talk.js';
 import { character, AVATARS, AVATAR_NAMES } from './characters.js';
 import { pathScene, castLineup, unitHero } from './art.js';
 
@@ -50,6 +51,7 @@ function route() {
   if (!state.profile.onboarded && name !== 'onboarding') { go('onboarding'); return; }
   if (state.profile.onboarded && name === 'onboarding') { go('learn'); return; }
   inSession = false;
+  talking?.cleanup(); talking = null;
   refreshUpdateCard();
   switch (name) {
     case 'learn': case 'letters': case 'practice': case 'quests': case 'friends': case 'profile': return renderTab(name);
@@ -58,6 +60,7 @@ function route() {
     case 'letters-session': return startLetters(arg);
     case 'practice-session': return startPractice(arg || 'smart');
     case 'mistakes': return renderMistakes();
+    case 'talk': return arg ? startTalk(arg) : renderTalks();
     case 'shop': return renderShop();
     case 'jump': return startJump(+arg);
     case 'placement': return startPlacement();
@@ -323,6 +326,7 @@ function practiceTab() {
     ${card('#/mistakes', 'ui_target', 'My mistakes', mistakes ? `${plural(mistakes, 'thing')} to get right` : 'All clear. Nice!', enough && mistakes > 0)}
     ${C.listen ? card('#/practice-session/listening', 'ui_listen', 'Listening', 'Train your ear with audio only', enough) : ''}
     ${C.speak ? card('#/practice-session/speaking', 'ui_speak', 'Speaking', sync.canTranscribe() && state.profile.settings.speechCheck !== false ? 'Say sentences out loud — Katha checks them' : 'Say sentences out loud and compare with a native speaker', enough && S.pathNodes().some(n => n.type === 'lesson' && S.lessonDone(n.id))) : ''}
+    ${COURSE.TALKS ? card('#/talk', 'ui_speak', 'Conversations', 'Talk your way through a real situation with an AI', enough) : ''}
     <h3 class="sec-title">Words · ${learned.length}</h3>`;
   if (!learned.length) html += `<p class="muted center">Words you learn will show up here with how well you know them.</p>`;
   else {
@@ -867,6 +871,25 @@ document.addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------ shop & guide
+// ----- Conversations
+function renderTalks() {
+  currentTab = null;
+  if (!COURSE.TALKS) return go('practice');
+  const row = (t) => { const u = UNITS.findIndex(x => x.id === t.unit);
+    return `<a class="talk-card" href="#/talk/${t.id}"><div class="tc-art">${character(t.sp, { size: 58, head: true })}</div><div><h3>${esc(t.title)}</h3><p>${esc(t.blurb)}</p><span class="tc-u">Goes with Unit ${u + 1}: ${esc(UNITS[u].title)}</span></div></a>`; };
+  app.innerHTML = `<div class="page talks-page"><div class="page-top"><a class="icon-btn" href="#/practice" aria-label="Back">${ICONS.close}</a><h1>Conversations</h1><span></span></div>
+    <p class="miss-intro">Type or speak. You'll get gentle corrections, and they go to My mistakes so you can practice them.</p>
+    ${sync.user() ? '' : `<div class="talk-signin"><p>Conversations need a free Katha account.</p><button class="btn primary small" data-talk-signin>Sign in</button></div>`}
+    ${COURSE.TALKS.map(row).join('')}</div>`;
+  app.querySelector('[data-talk-signin]')?.addEventListener('click', () => openSignIn('talk'));
+}
+function startTalk(id) {
+  const t = COURSE.TALKS?.find(x => x.id === id);
+  if (!t || !sync.user()) return go('talk');
+  talking = runTalk(t, { host: stage(), onQuit: () => go('talk'), onComplete: (r) => finishSession(r, 'talk') });
+}
+let talking = null; // so leaving with the phone's back button stops the microphone and voice too
+
 // ----- My mistakes
 const heard = (info) => info.kind === 'chat' ? sent(info.chat.b) : info.kind === 'sentence' ? sent(info.id) : info;
 function renderMistakes() {
@@ -875,11 +898,11 @@ function renderMistakes() {
   const n = Math.min(open.length, MISTAKES_PER_SESSION);
   const ready = S.learnedItemIds().length >= 3;
   const row = ({ key, n: times, ok, info }) => `<div class="miss-row" data-key="${esc(key)}">
-    <button class="mini-play" data-play="${esc(heard(info).si)}" ${heard(info).voice ? `data-v="${esc(heard(info).voice)}"` : ''} aria-label="Play">${ICONS.speaker}</button>
+    ${info.kind === 'said' ? '<span class="miss-said">Аа</span>' : ''}<button class="mini-play" ${info.kind === 'said' ? 'hidden' : ''} data-play="${esc(heard(info).si)}" ${heard(info).voice ? `data-v="${esc(heard(info).voice)}"` : ''} aria-label="Play">${ICONS.speaker}</button>
     <div class="miss-main"><div class="si" lang="${L()}">${esc(info.si)}</div>${hasRo() ? `<div class="ro">${esc(ro(info.si))}</div>` : ''}<div class="miss-en">${esc(info.en)}</div>
       <div class="miss-meta">Missed ${times === 1 ? 'once' : times === 2 ? 'twice' : `${times} times`}${ok ? ' · one more right answer to clear' : ''}</div></div>
     <button class="icon-btn miss-x" aria-label="Remove from the list">${ICONS.check}</button></div>`;
-  const groups = [['Words', 'word'], ['Sentences', 'sentence'], ['Word endings', 'ending'], ['Replies', 'chat']];
+  const groups = [['Words', 'word'], ['Sentences', 'sentence'], ['Word endings', 'ending'], ['Replies', 'chat'], ['From your conversations', 'said']];
   app.innerHTML = `<div class="page mistakes-page">
     <div class="page-top"><a class="icon-btn" href="#/practice" aria-label="Back">${ICONS.close}</a><h1>My mistakes</h1><span></span></div>
     ${open.length ? `<p class="miss-intro">Get something right in ${S.CLEAR_AFTER} later sessions and it leaves the list. Tap the check mark if you already know it.</p>
