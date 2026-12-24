@@ -53,19 +53,32 @@ export async function signOut() {
   setSession(null); setMeta({ at: 0, error: '' });
 }
 
-// After clicking the confirmation email, Supabase sends you back with tokens in the URL.
+// Emails a link that comes back here with type=recovery.
+export async function requestReset(email) {
+  const back = encodeURIComponent(location.origin + location.pathname);
+  await api(`/auth/v1/recover?redirect_to=${back}`, { method: 'POST', body: { email }, auth: false });
+}
+export async function setPassword(password) {
+  await fresh();
+  await api('/auth/v1/user', { method: 'PUT', body: { password } });
+}
+
+// After an email link (confirm or reset), Supabase sends you back with tokens or an error in the URL.
+// Returns 'confirmed', 'recovery', 'expired' or false.
 export async function captureRedirect() {
   const h = location.hash || '';
-  if (!configured() || !h.includes('access_token=')) return false;
+  if (!configured() || !/(access_token|error_code|error_description)=/.test(h)) return false;
   const p = new URLSearchParams(h.replace(/^#\/?/, ''));
   history.replaceState(null, '', location.pathname + location.search + '#/profile');
+  if (!p.get('access_token')) return 'expired';
+  const before = session;
   try {
     session = { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: Date.now() + Number(p.get('expires_in') || 3600) * 1000, user: null };
     const u = await api('/auth/v1/user');
     setSession({ ...session, user: { id: u.id, email: u.email } });
     await syncNow();
-    return true;
-  } catch (e) { setSession(null); return false; }
+    return p.get('type') === 'recovery' ? 'recovery' : 'confirmed';
+  } catch (e) { setSession(before); return 'expired'; }
 }
 
 async function fresh() {
@@ -174,6 +187,20 @@ export async function transcribe(wav, lang = 'si-LK') {
   try { d = await r.json(); } catch {}
   if (!r.ok) { const e = new Error(d.error || `Speech check failed (${r.status})`); e.status = r.status; throw e; }
   return d;
+}
+
+// Daily reminders (see js/reminders.js).
+const REMIND = '/functions/v1/remind';
+export async function reminderKey() { return (await api(REMIND, { auth: false }))?.key; }
+export async function testReminder() { await fresh(); return api(REMIND, { method: 'POST', body: { action: 'test' } }); }
+export async function saveReminder(row) {
+  await fresh();
+  await api('/rest/v1/push_subscriptions?on_conflict=user_id,endpoint', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: session.user.id, ...row, updated_at: new Date().toISOString() } });
+}
+export async function deleteReminder(endpoint) {
+  if (!session) return;
+  await fresh();
+  await api(`/rest/v1/push_subscriptions?user_id=eq.${session.user.id}&endpoint=eq.${encodeURIComponent(endpoint)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
 }
 
 let timer = null;

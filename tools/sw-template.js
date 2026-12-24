@@ -73,6 +73,23 @@ self.addEventListener('message', (e) => {
   }
 });
 
+// The daily reminder. Every push must show a notification, so there is a plain one if the message can't be read.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data?.json() || {}; } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || 'Time for a short lesson', {
+    body: m.body || 'A few minutes keeps your streak going.', tag: 'katha-daily', icon: 'icons/icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
+    if (open) return open.focus(); // never pull someone out of a lesson
+    return self.clients.openWindow('./');
+  })());
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;

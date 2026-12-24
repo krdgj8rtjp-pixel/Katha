@@ -1216,3 +1216,10 @@ body:has(.node-pop) .nudge.float { display: none; }
   .chat-row { gap: 8px; } .chat-face svg { width: 58px; height: 64px; } .chat .bubble { padding: 10px; gap: 8px; } .chat .bubble .si { font-size: 18px; }
   .mem-face b { font-size: 14px; } .mem-face b.long { font-size: 11px; } .memory { gap: 7px; }
 }
+
+/* password reset and daily reminder */
+.auth-form .forgot { display: block; margin: 10px 0 0; padding: 8px 0; text-align: left; }
+.auth-form [hidden] { display: none; }
+.reminder-box .rm-test { padding: 12px 0 2px; }
+.reminder-box .settings > p { margin: 0; }
+body:has(.modal-wrap) .upd { display: none; } /* the update card waits while a dialog is open */

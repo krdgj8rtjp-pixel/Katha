@@ -80,6 +80,7 @@ js/                                       app code — no framework, no build st
   exercises.js exercise screens           player.js    runs a lesson (hearts, feedback)
   games.js     newer exercise types     uz-scenes.js pictures for the Uzbek units
   story.js     story player               store.js     progress, streaks, gems, merging
+  reminders.js daily reminder on this device
   sync.js      Supabase sign-in + sync    audio.js     plays clips / device voice
   translit.js  romanization + answer matching
   config.js    ← your Supabase URL and key go here
@@ -108,9 +109,10 @@ and `js/config.js` already holds the project URL and publishable key.
 
 In the app: **Profile → Account & sync → Create account**. On your other devices, choose *I already have an account* (or sign in from Profile).
 
-Two optional settings in the Supabase dashboard (**Authentication**):
-- **URL Configuration → Site URL**: set it to your GitHub Pages URL so the confirmation email links back to the app.
-- **Sign In / Providers → Email → Confirm email**: turn it off if you'd rather skip the confirmation email entirely.
+Settings in the Supabase dashboard (**Authentication**):
+- **URL Configuration → Site URL** (needed for password resets): set it to `https://krdgj8rtjp-pixel.github.io/Katha/`, so links in
+  confirmation and *Forgot password?* emails lead back to the app.
+- Optional: **Sign In / Providers → Email → Confirm email**: turn it off if you'd rather skip the confirmation email entirely.
 
 Friends use two more tables, also in `supabase/schema.sql`: `profiles` (name, avatar, weekly XP and streak; you can only
 read your own row and rows of people you follow or who follow you) and `follows`. The `find_friend(code)` function looks
@@ -150,6 +152,16 @@ generates any clips that are missing, commits them to `audio/`, and deploys. Re-
 
 Locally: `AZURE_SPEECH_KEY=… AZURE_SPEECH_REGION=westus2 node tools/generate-audio.mjs`.
 You can swap any clip for a native speaker's recording by replacing the matching `audio/<id>.mp3`.
+
+## Daily reminders
+
+Profile → **Daily reminder** sends one notification a day, around the hour you choose, only if you haven't practiced. iPhones need
+Katha on the Home Screen. The setting stays hidden until the server part is in place:
+1. Supabase → **SQL Editor**: run `supabase/reminders.sql`. It adds the `push_subscriptions` table and a schedule that runs every 15 minutes.
+2. Supabase → **Edge Functions**: deploy `supabase/functions/remind/index.ts` as `remind`, with **Verify JWT** turned off (the function does its own checks).
+
+It needs no keys from you: the function makes its own signing key on first use and keeps it in `app_secrets`, which only the server can read.
+A lesson done offline isn't known to the server until Katha syncs, so a reminder can still arrive that day.
 
 ## Speaking checks (Azure speech-to-text via Supabase)
 

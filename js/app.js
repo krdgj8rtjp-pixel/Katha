@@ -5,6 +5,7 @@ import * as S from './store.js';
 import { state } from './store.js';
 import * as audio from './audio.js';
 import * as sync from './sync.js';
+import * as reminders from './reminders.js';
 import { initUpdates, checkNow, versionLabel, refreshUpdateCard } from './update.js';
 import { showInstallHelp, shouldOfferInstall, snoozeInstall, isStandalone, isIOS, canPrompt, promptInstall, INSTALL_ICON } from './install.js';
 import { sfx, unlock } from './sfx.js';
@@ -594,6 +595,7 @@ function profileTab() {
     ${isStandalone() ? '' : `<h3 class="sec-title">Get the app</h3>
     <div class="panel get-app"><span class="ga-ic">${INSTALL_ICON}</span><div><b>Add Katha to your home screen</b><p class="muted">It opens full-screen like an app, works offline, and keeps your streak one tap away.</p>
       <button class="btn primary small" data-act="install">${canPrompt() && !isIOS ? 'Install Katha' : 'Show me how'}</button></div></div>`}
+    <div class="reminder-box" hidden></div>
     <h3 class="sec-title">Settings</h3>
     <div class="panel settings">
       <label class="setting"><div><b>Name</b></div><input class="name-in" type="text" value="${esc(p.name)}" placeholder="Your name" maxlength="30"></label>
@@ -634,13 +636,14 @@ function mountProfile() {
     if (av) { S.setProfile({ avatar: av.dataset.avatar }); sfx.tap(); sync.syncSoon(); renderTab('profile'); return; }
     const b = e.target.closest('[data-act]');
     if (b?.dataset.act === 'sync') { b.disabled = true; await sync.syncNow(); renderTab('profile'); }
-    if (b?.dataset.act === 'signout') { await sync.signOut(); renderTab('profile'); }
+    if (b?.dataset.act === 'signout') { b.disabled = true; await reminders.turnOff().catch(() => {}); await sync.signOut(); renderTab('profile'); }
     if (b?.dataset.act === 'reset') {
       const v = await modal({ title: 'Reset everything?', body: '<p>This erases all progress on this device. If you\'re signed in, your cloud copy stays — sign out first if you want a truly fresh start.</p>',
         buttons: [{ label: 'Cancel', value: false, cls: 'primary' }, { label: 'Reset', value: true, cls: 'ghost danger' }], dismiss: false });
       if (v) { S.resetAll(); go('onboarding'); }
     }
   });
+  mountReminder(root.querySelector('.reminder-box'));
   const form = root.querySelector('.auth-form');
   if (form) wireAuthForm(form, () => {
     const pending = sessionStorage.getItem('katha.addFriend');
@@ -656,7 +659,8 @@ const AUTH_FORM = (lead) => `<form class="auth-form">
   <input type="email" name="email" placeholder="Email" autocomplete="email" required>
   <input type="password" name="password" placeholder="Password (6+ characters)" autocomplete="current-password" minlength="6" required>
   <div class="row-btns"><button class="btn primary small" data-mode="in">Sign in</button><button class="btn small" data-mode="up">Create account</button></div>
-  <p class="auth-msg muted"></p></form>`;
+  <button type="button" class="link-btn small forgot" data-mode="forgot">Forgot password?</button>
+  <p class="auth-msg muted" role="status"></p></form>`;
 function wireAuthForm(form, onDone) {
   form.addEventListener('submit', (e) => e.preventDefault());
   form.addEventListener('click', async (e) => {
@@ -664,6 +668,19 @@ function wireAuthForm(form, onDone) {
     e.preventDefault();
     const email = form.email.value.trim(), password = form.password.value;
     const msg = form.querySelector('.auth-msg');
+    if (b.dataset.mode === 'forgot') {
+      if (!email || !form.email.checkValidity()) { msg.textContent = 'Type your email above, then tap “Forgot password?” again.'; form.email.focus(); return; }
+      b.disabled = true; msg.textContent = 'Sending…';
+      try {
+        await sync.requestReset(email);
+        msg.textContent = `If ${email} has a Katha account, a reset link is on its way. Check your spam folder too.`;
+        setTimeout(() => { b.disabled = false; }, 60000); // Supabase allows one a minute
+      } catch (err) {
+        msg.textContent = err.status === 429 ? 'Too many emails just now. Wait a few minutes, then try again.' : err.message || 'Couldn’t send the email. Try again.';
+        b.disabled = false;
+      }
+      return;
+    }
     if (!email || password.length < 6) { msg.textContent = 'Enter your email and a password of at least 6 characters.'; return; }
     form.querySelectorAll('button').forEach(x => x.disabled = true);
     msg.textContent = b.dataset.mode === 'up' ? 'Creating your account…' : 'Signing in…';
@@ -680,6 +697,68 @@ function wireAuthForm(form, onDone) {
     }
   });
 }
+// Shown after opening the link in a password-reset email.
+async function openNewPassword() {
+  const done = modal({ title: 'Choose a new password', body: `<form class="auth-form"><p class="muted">For ${esc(sync.user()?.email || 'your account')}</p>
+    <input type="email" name="username" value="${esc(sync.user()?.email || '')}" autocomplete="username" hidden>
+    <input type="password" name="password" placeholder="New password (6+ characters)" autocomplete="new-password" minlength="6" required>
+    <button class="btn primary">Save password</button><p class="auth-msg muted" role="status"></p></form>`,
+    buttons: [{ label: 'Not now', value: false, cls: 'ghost' }], dismiss: null });
+  const wrap = [...document.querySelectorAll('.modal-wrap')].pop(), form = wrap.querySelector('form'), msg = form.querySelector('.auth-msg');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = form.querySelector('button'), password = form.password.value;
+    if (password.length < 6) { msg.textContent = 'Use at least 6 characters.'; return; }
+    b.disabled = true; msg.textContent = 'Saving…';
+    try { await sync.setPassword(password); } catch (err) { msg.textContent = err.message || 'Couldn’t save it. Try again.'; b.disabled = false; return; }
+    wrap.querySelector('[data-i="0"]').click();
+    // iPhones open email links in Safari, which doesn't share its sign-in with the Home Screen app.
+    if (isIOS && !isStandalone()) modal({ title: 'Password changed', body: '<p>If Katha is on your Home Screen, open it from there and sign in with your new password.</p>' });
+    else toast('Password changed', { icon: ICONS.check });
+  });
+  return done;
+}
+
+// ------------------------------------------------------------ daily reminder
+const hourName = (h) => new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const REMIND_WHY = {
+  install: 'On iPhone, reminders need Katha on your Home Screen. Add it, then open it from there.',
+  signin: 'Sign in above to get a reminder on days you haven’t practiced.',
+  denied: 'Notifications are blocked for Katha. Allow them in your phone’s Settings → Notifications → Katha, then come back.',
+};
+async function mountReminder(box) {
+  if (!box || ['unavailable', 'unsupported'].includes(reminders.blocker()) || !(await reminders.ready()) || !box.isConnected) return;
+  const draw = () => {
+    const why = reminders.blocker(), on = !why && reminders.isOn();
+    box.hidden = false;
+    box.innerHTML = `<h3 class="sec-title">${ICONS.flame} Daily reminder</h3><div class="panel settings">
+      ${why ? `<p class="muted">${REMIND_WHY[why]}</p>` : `<label class="setting"><div><b>Remind me to practice</b><small>Only on days you haven’t done a lesson yet</small></div><input type="checkbox" class="rm-on" ${on ? 'checked' : ''}><span class="switch"></span></label>
+      ${on ? `<label class="setting"><div><b>Around</b></div><select class="rm-hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === reminders.hour() ? 'selected' : ''}>${hourName(h)}</option>`).join('')}</select></label>
+      <button class="link-btn small rm-test">Send a test now</button>` : ''}`}</div>`;
+  };
+  const fail = (err) => { toast(esc(err?.message || 'That didn’t work. Try again.'), { ms: 3600 }); draw(); };
+  box.addEventListener('change', async (e) => {
+    e.stopPropagation();
+    const t = e.target;
+    try {
+      if (t.matches('.rm-on')) {
+        if (t.checked) {
+          const p = reminders.turnOn(); t.disabled = true; // the permission question has to come straight from the tap
+          if (await p === 'granted') toast(`Reminder set for around ${hourName(reminders.hour())}`, { icon: ICONS.check });
+        } else { t.disabled = true; await reminders.turnOff(); }
+        draw();
+      } else if (t.matches('.rm-hour')) { await reminders.setHour(Number(t.value)); toast(`Reminder moved to around ${hourName(reminders.hour())}`, { icon: ICONS.check }); }
+    } catch (err) { fail(err); }
+  });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('.rm-test'); if (!b) return;
+    b.disabled = true;
+    try { const r = await sync.testReminder(); toast(r?.sent ? 'Sent. It should appear in a moment.' : 'The test didn’t go through. Turn the reminder off and on, then try again.', { ms: 3600 }); } catch (err) { fail(err); }
+    b.disabled = false;
+  });
+  draw();
+}
+
 const PERKS = `<ul class="perks">
   <li>${ICONS.mic}<span><b>Speaking checks</b> — Katha listens and tells you how you did</span></li>
   <li>${ICONS.cloud}<span><b>Progress backed up</b> and synced to your other devices</span></li>
@@ -1083,7 +1162,10 @@ function countUp(el, to, icon = '', suffix = '', ms = 800) {
 async function boot() {
   applyCourse(state.profile.course || 'si');
   await audio.initAudio('audio/');
-  if (await sync.captureRedirect()) setTimeout(() => toast('Email confirmed — you\'re signed in and synced', { icon: ICONS.cloud, ms: 3500 }), 400);
+  const back = await sync.captureRedirect();
+  if (back === 'confirmed') setTimeout(() => toast('Email confirmed — you\'re signed in and synced', { icon: ICONS.cloud, ms: 3500 }), 400);
+  if (back === 'recovery') setTimeout(openNewPassword, 300);
+  if (back === 'expired') setTimeout(() => toast('That email link has expired or was already used. Ask for a new one.', { ms: 5000 }), 400);
   const used = S.applyFreezes();
   route();
   if (used) setTimeout(() => toast(`A streak freeze saved your streak!`, { icon: ICONS.freeze, ms: 4000 }), 600);
@@ -1100,6 +1182,7 @@ async function boot() {
   setInterval(() => { if (!inSession && currentTab) refreshTopbar(); }, 60000);
 
   initUpdates({ busy: () => inSession });
+  reminders.refresh();
   window.addEventListener('katha:signin', (e) => openSignIn(e.detail?.reason));
 }
 

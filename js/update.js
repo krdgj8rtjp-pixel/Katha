@@ -92,10 +92,11 @@ export async function initUpdates({ busy } = {}) {
   } catch {}
   if (!('serviceWorker' in navigator) || window.KATHA_PREVIEW || !(location.protocol === 'https:' || location.hostname === 'localhost')) return;
   const sw = navigator.serviceWorker;
+  let firstInstall = !sw.controller; // a first visit downloads the app too, but there is no update to announce
   sw.addEventListener('message', (e) => {
     const m = e.data || {};
     if (m.type === 'sw-hello') { version = m.version; built = m.built; return; }
-    if (!sw.controller) return; // first install: nothing to announce
+    if (firstInstall) { if (m.type === 'sw-ready' || m.type === 'sw-failed') firstInstall = false; return; }
     if (m.type === 'sw-progress' && st.phase !== 'ready' && st.phase !== 'applying') set({ phase: 'downloading', done: m.done, total: m.total });
     if (m.type === 'sw-failed') set({ phase: 'failed' });
   });
