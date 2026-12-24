@@ -17,7 +17,7 @@ import { strength } from './srs.js';
 import { buildLesson, buildUnitReview, buildPractice, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, caps, item, sent, nodeById } from './session.js';
 import { runSession } from './player.js';
 import { runStory } from './story.js';
-import { character } from './characters.js';
+import { character, AVATARS, AVATAR_NAMES } from './characters.js';
 import { pathScene, castLineup, unitHero } from './art.js';
 
 const app = document.getElementById('app');
@@ -392,7 +392,6 @@ function mountQuests() {
 }
 
 // ----- Friends & weekly leaderboard
-const AVATARS = ['aliya', 'kumari', 'nimal', 'john', 'amma', 'thaththa', 'putha', 'duva'];
 let friendsCache = null, friendsAt = 0;
 function weekEndsIn() {
   const now = new Date(); const end = new Date(now);
@@ -426,7 +425,7 @@ function rankRows(data) {
     return { ...p, me, xp: me ? S.weekXP() : (p.week === wk ? p.xp_week : 0), name: me ? (state.profile.name || p.name || 'You') : (p.name || 'Friend'), avatar: me ? (state.profile.avatar || p.avatar) : p.avatar, streak: me ? S.streakInfo().streak : p.streak };
   }).sort((a, b) => b.xp - a.xp || (a.me ? -1 : 1));
 }
-function avatarHead(a, size) { return character(AVATARS.includes(a) ? a : 'aliya', { head: true, size }); }
+function avatarHead(a, size) { return character(AVATAR_NAMES[a] ? a : 'aliya', { head: true, size }); }
 function boardHTML(data) {
   const rows = rankRows(data);
   if (rows.length < 2) {
@@ -581,7 +580,7 @@ function profileTab() {
     account = PERKS + AUTH_FORM('Sign in to keep your progress in sync across your phone, tablet and computer.');
   }
   return `<div class="profile-tab">
-    <div class="prof-head"><div class="avatar-big char-av">${character(p.avatar || 'aliya', { head: true, size: 72 })}</div>
+    <div class="prof-head"><div class="avatar-big char-av">${avatarHead(p.avatar, 72)}</div>
       <div><h1 class="prof-name">${esc(p.name || 'Learner')}</h1><p class="muted">Learning ${COURSE_IDS.filter(c => c === COURSE.id || S.courseStarted(COURSES[c])).map(c => COURSES[c].name).join(' and ')} since ${since}</p></div></div>
     <div class="stats">
       <div class="stat">${ICONS.flame}<b>${st.streak}</b><span>Day streak</span></div>
@@ -599,8 +598,7 @@ function profileTab() {
     <h3 class="sec-title">Settings</h3>
     <div class="panel settings">
       <label class="setting"><div><b>Name</b></div><input class="name-in" type="text" value="${esc(p.name)}" placeholder="Your name" maxlength="30"></label>
-      <div class="setting avatar-set"><div><b>Avatar</b><small>What friends see on the leaderboard</small></div>
-        <div class="av-pick">${AVATARS.map(a => `<button class="av-opt ${a === (p.avatar || 'aliya') ? 'on' : ''}" data-avatar="${a}" aria-label="${a}">${character(a, { head: true, size: 44 })}</button>`).join('')}</div></div>
+      <div class="setting"><div><b>Avatar</b><small>What friends see on the leaderboard</small></div><button class="btn small av-change" data-act="avatar">${avatarHead(p.avatar, 34)} Change</button></div>
       <label class="setting"><div><b>Daily goal</b></div><select data-goal>${[10, 20, 30, 50].map(g => `<option value="${g}" ${p.goal === g ? 'selected' : ''}>${g} XP · ${{ 10: 'Casual', 20: 'Regular', 30: 'Serious', 50: 'Intense' }[g]}</option>`).join('')}</select></label>
       ${isIndic() ? tog('roman', 'Show romanization', `English letters under ${COURSE.name} script`) : hasRo() ? tog('roman', 'Show Latin spelling', `The Latin-alphabet spelling under the ${COURSE.name} Cyrillic`) : ''}
       ${tog('sound', 'Sound effects')}
@@ -623,6 +621,19 @@ function timeAgo(t) {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return new Date(t).toLocaleDateString();
 }
+function pickAvatar() {
+  const now = AVATAR_NAMES[state.profile.avatar] ? state.profile.avatar : 'aliya';
+  modal({ title: 'Choose your avatar', body: `<div class="av-sheet">${AVATARS.map(([group, set]) => `<h3>${group}</h3><div class="av-pick">${Object.entries(set).map(([a, label]) => `<button class="av-opt ${a === now ? 'on' : ''}" data-avatar="${a}" aria-label="${label}" aria-pressed="${a === now}">${character(a, { head: true, size: 58 })}</button>`).join('')}</div>`).join('')}</div>`,
+    buttons: [{ label: 'Cancel', value: null, cls: 'ghost' }], dismiss: null });
+  const wrap = [...document.querySelectorAll('.modal-wrap')].pop();
+  wrap.classList.add('av-modal');
+  wrap.addEventListener('click', (e) => {
+    const av = e.target.closest('[data-avatar]'); if (!av) return;
+    S.setProfile({ avatar: av.dataset.avatar }); sfx.tap(); sync.syncSoon();
+    wrap.querySelector('[data-i="0"]').click();
+    if (currentTab === 'profile') renderTab('profile');
+  });
+}
 function mountProfile() {
   const root = app.querySelector('.profile-tab');
   root.addEventListener('change', (e) => {
@@ -632,9 +643,8 @@ function mountProfile() {
     if (t.matches('.name-in')) { S.setProfile({ name: t.value.trim() }); root.querySelector('.prof-name').textContent = t.value.trim() || 'Learner'; root.querySelector('.avatar-big').textContent = (t.value.trim() || 'You')[0].toUpperCase(); sync.syncSoon(); }
   });
   root.addEventListener('click', async (e) => {
-    const av = e.target.closest('[data-avatar]');
-    if (av) { S.setProfile({ avatar: av.dataset.avatar }); sfx.tap(); sync.syncSoon(); renderTab('profile'); return; }
     const b = e.target.closest('[data-act]');
+    if (b?.dataset.act === 'avatar') return pickAvatar();
     if (b?.dataset.act === 'sync') { b.disabled = true; await sync.syncNow(); renderTab('profile'); }
     if (b?.dataset.act === 'signout') { b.disabled = true; await reminders.turnOff().catch(() => {}); await sync.signOut(); renderTab('profile'); }
     if (b?.dataset.act === 'reset') {

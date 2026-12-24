@@ -1224,3 +1224,9 @@ body:has(.node-pop) .nudge.float { display: none; }
 .reminder-box .settings > p { margin: 0; }
 body:has(.modal-wrap) .upd { display: none; } /* the update card waits while a dialog is open */
 .modal-body:has(.auth-form) { width: 100%; align-self: stretch; } .modal .auth-form { width: 100%; }
+
+/* avatar picker */
+.av-change { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; } .av-change .char { border-radius: 50%; overflow: hidden; background: var(--soft); }
+.av-modal .modal-body { width: 100%; max-width: none; overflow-y: auto; overscroll-behavior: contain; max-height: 62vh; max-height: 62dvh; -webkit-overflow-scrolling: touch; }
+.av-sheet { text-align: left; } .av-sheet h3 { margin: 10px 2px 8px; font-size: 15px; color: var(--ink-2); }
+.av-sheet .av-pick { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); } .av-sheet .av-opt { min-height: 68px; }
