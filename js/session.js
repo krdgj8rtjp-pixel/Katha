@@ -414,9 +414,13 @@ function buildMistakes(learned) {
     const near = uniq([s.id, ...sids]), focus = itemsInSentence(s.id);
     return { ...understand(s, near, pool, focus), ...produce(s, near, pool, focus) };
   };
-  const out = open.map(({ info }) => {
+  const out = open.map(({ key, info }) => {
     if (info.kind === 'ending') return { type: 'ending', word: info.word, options: shuffle([info.word.end, ...info.word.wrong]), tests: [] };
     if (info.kind === 'chat') { const c = info.chat; return { type: 'chat', prompt: sent(c.a), answer: c.b, options: shuffle([c.b, ...c.wrong]).map(sent), tests: itemsInSentence(c.b) }; }
+    if (info.kind === 'said') { // your own line from a conversation, corrected
+      const ans = siTokens(info.si), s = { id: key, si: info.si, en: info.en, g: [], ro: ro(info.si), voice: DEFAULT_VOICE };
+      return { type: 'tiles_si', sent: s, tiles: shuffle([...ans, ...siDistractors(s, sids, pool, 3)]), answer: ans, tests: [] };
+    }
     return deal(info.kind === 'word' ? word(item(info.id)) : sentence(sent(info.id)));
   }).filter(Boolean);
   return out.length ? { kind: 'practice', nodeId: null, title: 'My mistakes', exercises: spread(shuffle(out)), teach: [], xp: 10 } : null;

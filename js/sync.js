@@ -189,6 +189,20 @@ export async function transcribe(wav, lang = 'si-LK') {
   return d;
 }
 
+// Conversations (js/talk.js) through the "talk" helper.
+async function talk(body) {
+  if (!session) { const e = new Error('Sign in to have a conversation.'); e.code = 'signin'; throw e; }
+  await fresh();
+  const r = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/talk', {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (r.ok) return r;
+  let d = {}; try { d = await r.json(); } catch {}
+  const e = new Error(d.error || (r.status === 404 ? "Conversations aren't set up yet." : 'No answer came back. Try again in a moment.')); e.status = r.status; throw e;
+}
+export const talkTurn = async (body) => (await talk({ action: 'turn', ...body })).json();
+export const talkVoice = async (text, voice) => (await talk({ action: 'say', text, voice })).blob();
+
 // Daily reminders (see js/reminders.js).
 const REMIND = '/functions/v1/remind';
 export async function reminderKey() { return (await api(REMIND, { auth: false }))?.key; }

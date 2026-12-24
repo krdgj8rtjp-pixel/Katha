@@ -165,6 +165,18 @@ Katha on the Home Screen. The setting stays hidden until the server part is in p
 It needs no keys from you: the function makes its own signing key on first use and keeps it in `app_secrets`, which only the server can read.
 A lesson done offline isn't known to the server until Katha syncs, so a reminder can still arrive that day.
 
+## Conversations (Claude via Supabase)
+
+Practice → **Conversations** (Uzbek for now). Claude plays a character; the learner types or speaks. Scenes are in `data/uz-talk.js` (what the
+learner sees) and `supabase/functions/talk/index.ts` (what Claude is told); keep ids and goals in step. To set up:
+
+1. Run `supabase/talk.sql` in the SQL Editor.
+2. Deploy `supabase/functions/talk` as `talk` with **Verify JWT turned off** (it checks sign-in itself).
+3. Edge Functions → Secrets → add `ANTHROPIC_API_KEY`. Replies are voiced with the `AZURE_SPEECH_KEY` already there.
+
+Limits: 40 turns a day per person and 1,000 turns a month for everyone together. Change them with the secrets `TALK_DAY_TURNS` and
+`TALK_MONTH_TURNS`. The model is `claude-sonnet-5-6` (`TALK_MODEL`). Also set a spending limit in the Claude Console.
+
 ## Speaking checks (Azure speech-to-text via Supabase)
 
 Speaking exercises record you, convert the recording to 16 kHz WAV in the browser, and send it to the
