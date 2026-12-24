@@ -6,20 +6,21 @@ import { ro, foldT, isSi, isTa, isIndic, isUz, hasRo, L, courseName } from './la
 import { ICONS, siLine, audioBtn, letterDraw } from './ui.js';
 import { character, castId } from './characters.js';
 import { pic, hasPic } from './pics.js';
-const picId = (it) => it?.pic || LEX[it?.id]?.pic || it?.id;
+export const picId = (it) => it?.pic || LEX[it?.id]?.pic || it?.id;
 import * as audio from './audio.js';
 import { sfx, unlock as unlockSfx } from './sfx.js';
 import { speechCheckOn, checkRecording } from './speech.js';
 import { state } from './store.js';
-import { DEFAULT_VOICE, LEX, ALL_LETTERS } from '../data/course.js';
+import { DEFAULT_VOICE, LEX, ALL_LETTERS, COURSE } from '../data/course.js';
+import { listenPic, spell, spot, memory, quick, chat, ending, order } from './games.js';
 
 const roOn = () => state.profile.settings.roman;
-function h(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
-const title = (t) => `<h2 class="ex-title">${t}</h2>`;
-const roSpan = (si) => roOn() && hasRo() ? `<span class="ro">${esc(ro(si))}</span>` : '';
+export function h(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+export const title = (t) => `<h2 class="ex-title">${t}</h2>`;
+export const roSpan = (si) => roOn() && hasRo() ? `<span class="ro">${esc(ro(si))}</span>` : '';
 // A letter as shown to the learner: capital and small form for Cyrillic (Аа), the letter alone for Sinhala.
 const glyph = (ch) => { const l = ALL_LETTERS.find(x => x.ch === ch); return l?.up ? l.up + l.ch : ch; };
-const playIf = (text, voice) => { if (audio.canPlay(text, voice)) audio.play(text, { voice }); };
+export const playIf = (text, voice) => { if (audio.canPlay(text, voice)) audio.play(text, { voice }); };
 
 // ---------------------------------------------------------------- teach
 function teach(ex) {
@@ -53,7 +54,7 @@ function teachLetter(ex) {
 }
 
 // ---------------------------------------------------------------- choice helpers
-function choiceList(options, render, onPick) {
+export function choiceList(options, render, onPick) {
   const wrap = h(`<div class="choices"></div>`);
   options.forEach((o, i) => {
     const b = h(`<button class="choice" data-i="${i}"><span class="kbd">${i + 1}</span>${render(o)}</button>`);
@@ -155,7 +156,7 @@ function matchPairs(ex, ctx, { letters = false } = {}) {
 
 // ---------------------------------------------------------------- word tiles
 // Animate an element from its previous position to where it is now (FLIP).
-function flyFrom(el, from) {
+export function flyFrom(el, from) {
   const to = el.getBoundingClientRect();
   const dx = from.left - to.left, dy = from.top - to.top;
   if (!dx && !dy) return;
@@ -189,10 +190,11 @@ function tilesWidget(tiles, { si = false, onChange }) {
 }
 
 // Who says a line: the sentence's speaker, else a stable pick that matches the default (female) voice.
-function speakerOf(x) {
+export function speakerOf(x) {
   if (x?.speaker) return x.speaker;
   const key = String(x?.id || x?.si || '');
   let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  if (COURSE.faces) return COURSE.faces[h % COURSE.faces.length];
   return h % 2 ? castId('kumari') : 'aliya';
 }
 function bubble(inner, who = 'aliya', say = '') {
@@ -269,15 +271,16 @@ function fillBlank(ex, ctx) {
     }
     return `<span class="w" data-t="${esc(t.replace(/[.,!?]+/g, ''))}" data-g="${esc(s.g[i] || '')}">${esc(t)}</span>`;
   }).join(' ');
-  const el = h(`<div class="ex">${title('Fill in the blank')}
-    <div class="en-sub">${esc(s.en)}</div>
+  const listen = ex.type === 'listen_fill'; // hear the whole sentence, then choose the missing word
+  const el = h(`<div class="ex">${title(listen ? 'What word is missing?' : 'Fill in the blank')}
+    ${listen ? `<div class="listen-hero">${audioBtn(s.si, { voice: s.voice, big: true })}</div>` : `<div class="en-sub">${esc(s.en)}</div>`}
     <div class="si-line big"><div class="si fill-line" lang="${L()}">${line}</div></div>
   </div>`);
   const blankEl = el.querySelector('.blank');
   el.appendChild(choiceList(ex.options, o => `<span class="si" lang="${L()}">${esc(o)}</span>${roSpan(o)}`, (i, o) => {
-    picked = o; blankEl.textContent = o; blankEl.classList.add('filled'); playIf(o); ctx.onReady(true);
+    picked = o; blankEl.textContent = o; blankEl.classList.add('filled'); if (!listen) playIf(o); ctx.onReady(true);
   }));
-  return { el, footer: 'check', check: () => ({ ok: picked === ex.answer, solution: `<span lang="${L()}">${esc(s.si)}</span> <i>${esc(s.ro)}</i>`, meaning: s.en }) };
+  return { el, footer: 'check', autoplay: listen ? () => playIf(s.si, s.voice) : null, check: () => ({ ok: picked === ex.answer, solution: `<span lang="${L()}">${esc(s.si)}</span> <i>${esc(s.ro)}</i>`, meaning: s.en }) };
 }
 
 function typeSi(ex, ctx) {
@@ -477,7 +480,15 @@ export function renderExercise(ex, ctx) {
     case 'letter_match': return matchPairs(ex, ctx, { letters: true });
     case 'tiles_en': return tilesEn(ex, ctx);
     case 'tiles_si': case 'listen_tiles': return tilesSi(ex, ctx);
-    case 'fill': return fillBlank(ex, ctx);
+    case 'fill': case 'listen_fill': return fillBlank(ex, ctx);
+    case 'listen_pic': return listenPic(ex, ctx);
+    case 'spell': return spell(ex, ctx);
+    case 'spot': return spot(ex, ctx);
+    case 'memory': return memory(ex, ctx);
+    case 'quick': return quick(ex, ctx);
+    case 'chat': return chat(ex, ctx);
+    case 'ending': return ending(ex, ctx);
+    case 'order': return order(ex, ctx);
     case 'type_si': return typeSi(ex, ctx);
     case 'speak': return speak(ex, ctx);
     case 'letter_sound': return letterSound(ex, ctx);

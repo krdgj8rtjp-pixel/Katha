@@ -60,6 +60,22 @@ for (const C of Object.values(COURSES)) {
     for (const [id, t] of texts) if (/[A-Za-z\u0D80-\u0DFF]/.test(t)) err(tag + `${id}: non-Tamil letters in "${t}"`);
     for (const l of C.ALL_LETTERS || []) if (taRoman(l.ch) !== l.ro) err(tag + `letter ${l.ch}: taRoman gives "${taRoman(l.ch)}", data says "${l.ro}"`);
   }
+  // Conversation replies and word endings (varied lessons): every id exists, and every built word is one the course already says.
+  if (C.CHATS) {
+    for (const c of C.CHATS) {
+      for (const id of [c.a, c.b, ...c.wrong]) if (!SENT[id]) err(tag + `CHATS ${c.a} → ${c.b}: missing SENT ${id}`);
+      if (new Set([c.a, c.b, ...c.wrong]).size !== 4) err(tag + `CHATS ${c.a} → ${c.b}: needs four different sentences`);
+    }
+    const lessonIds = new Set(UNITS.flatMap(u => u.path).filter(n => n.type === 'lesson').map(n => n.id));
+    const said = new Set([...Object.values(SENT), ...Object.values(LEX), ...Object.values(STORIES).flatMap(s => s.lines.filter(l => l.si))]
+      .flatMap(x => x.si.toLowerCase().split(/\s+/).map(t => t.replace(/[.,!?;:“”"…]/g, ''))));
+    for (const w of C.ENDINGS) {
+      if (!lessonIds.has(w.lesson)) err(tag + `ENDINGS ${w.stem}+${w.end}: no lesson ${w.lesson}`);
+      if (!said.has((w.stem + w.end).toLowerCase())) err(tag + `ENDINGS ${w.stem}+${w.end}: the course never says "${w.stem + w.end}"`);
+      if (w.wrong.includes(w.end) || w.wrong.length < 2) err(tag + `ENDINGS ${w.stem}+${w.end}: needs two different wrong endings`);
+    }
+    console.log(`${C.name} extras: ${C.CHATS.length} conversation replies, ${C.ENDINGS.length} word endings`);
+  }
   const words = Object.keys(LEX).length, sents = Object.keys(SENT).length;
   console.log(`${C.name}: ${words} words/chunks, ${sents} sentences, ${Object.keys(STORIES).length} stories${C.ALL_LETTERS ? `, ${C.ALL_LETTERS.length} letters` : ''}`);
 }

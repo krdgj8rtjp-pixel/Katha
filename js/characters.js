@@ -8,8 +8,8 @@ const OUTLINE = '#2b2230';
 
 const eyes = (lashes = false) => `<g class="eyes">
   <ellipse cx="49" cy="55" rx="5.4" ry="6.4" fill="#fff"/><ellipse cx="71" cy="55" rx="5.4" ry="6.4" fill="#fff"/>
-  <circle cx="49.8" cy="56.2" r="3.5" fill="${OUTLINE}"/><circle cx="71.8" cy="56.2" r="3.5" fill="${OUTLINE}"/>
-  <circle cx="51" cy="54.5" r="1.3" fill="#fff"/><circle cx="73" cy="54.5" r="1.3" fill="#fff"/>
+  <g class="pupils"><circle cx="49.8" cy="56.2" r="3.5" fill="${OUTLINE}"/><circle cx="71.8" cy="56.2" r="3.5" fill="${OUTLINE}"/>
+  <circle cx="51" cy="54.5" r="1.3" fill="#fff"/><circle cx="73" cy="54.5" r="1.3" fill="#fff"/></g>
   ${lashes ? `<path d="M44 50.5l-2.6-2M76 50.5l2.6-2M45.6 49l-1.4-2.6M74.4 49l1.4-2.6" stroke="${OUTLINE}" stroke-width="1.5" stroke-linecap="round"/>` : ''}
 </g>`;
 
@@ -65,7 +65,7 @@ function person({ skin, shade, hairBack = '', hairFront = '', extrasHead = '', e
       ${hairFront}
       ${extrasHead}
     </g>
-    ${pose && POSES[pose] ? POSES[pose](shirt, skin, shade) : ''}
+    ${pose && POSES[pose] ? POSES[pose](shirt, skin, shade) : `<g class="cheer">${POSES.cheer(shirt, skin)}</g>`}
   </g>`;
 }
 

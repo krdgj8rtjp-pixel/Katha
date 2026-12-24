@@ -116,13 +116,28 @@ export function modal({ title = '', body = '', art = '', buttons = [{ label: 'OK
   });
 }
 
+// A small burst of four-pointed sparks around an element (a right answer).
+export function burst(el, n = 14) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), colors = COURSE.id === 'uz' ? ['#F2B632', '#0F8A8C', '#C0392B', '#1F6FB5'] : ['#FFC800', '#26A8F0', '#2EB872', '#E8891C'];
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i'), side = i / n * Math.PI * 2, far = 34 + Math.random() * 40;
+    const x = r.left + r.width / 2 + Math.cos(side) * r.width / 2, y = r.top + r.height / 2 + Math.sin(side) * r.height / 2;
+    s.className = 'spark'; s.style.cssText = `left:${x}px;top:${y}px;--c:${colors[i % 4]}`;
+    document.body.appendChild(s);
+    const a = s.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: `translate(${Math.cos(side) * far}px, ${Math.sin(side) * far}px) scale(${1 + Math.random() * .7}) rotate(120deg)`, opacity: 1, offset: .55 }, { transform: `translate(${Math.cos(side) * far * 1.25}px, ${Math.sin(side) * far * 1.25 + 14}px) scale(0) rotate(200deg)`, opacity: 0 }], { duration: 620 + Math.random() * 180, easing: 'cubic-bezier(.15,.8,.4,1)' });
+    a.onfinish = () => s.remove(); a.oncancel = () => s.remove();
+  }
+}
+
 export function confetti(n = 90) {
   const c = document.createElement('canvas');
   c.className = 'confetti';
   const W = c.width = innerWidth * devicePixelRatio, H = c.height = innerHeight * devicePixelRatio;
   document.body.appendChild(c);
   const ctx = c.getContext('2d');
-  const colors = ['#E8891C', '#8D153A', '#FFC800', '#26A8F0', '#2EB872', '#FF4B4B'];
+  const uz = COURSE.id === 'uz'; // silk-coloured diamonds for the Uzbek course
+  const colors = uz ? ['#F2B632', '#0F8A8C', '#C0392B', '#1F6FB5', '#8E2A6B', '#FFFFFF'] : ['#E8891C', '#8D153A', '#FFC800', '#26A8F0', '#2EB872', '#FF4B4B'];
   const ps = Array.from({ length: n }, () => ({
     x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.35, vx: (Math.random() - 0.5) * 18 * devicePixelRatio,
     vy: (-Math.random() * 18 - 6) * devicePixelRatio, r: (4 + Math.random() * 5) * devicePixelRatio, c: colors[Math.floor(Math.random() * colors.length)],
@@ -133,7 +148,7 @@ export function confetti(n = 90) {
     ctx.clearRect(0, 0, W, H);
     for (const p of ps) {
       p.vy += 0.6 * devicePixelRatio; p.x += p.vx; p.y += p.vy; p.a += p.va; p.vx *= 0.99;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; if (uz) { ctx.beginPath(); ctx.moveTo(0, -p.r * 1.3); ctx.lineTo(p.r * .8, 0); ctx.lineTo(0, p.r * 1.3); ctx.lineTo(-p.r * .8, 0); ctx.fill(); } else ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
     }
     if (++t < 140) requestAnimationFrame(frame); else c.remove();
   })();
