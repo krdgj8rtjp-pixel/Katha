@@ -899,7 +899,7 @@ function lessonIntro(n) {
   const words = n.type === 'lesson' ? n.items : [];
   host.innerHTML = `<div class="intro-card" style="--u:${u.color}">
     <button class="icon-btn ic-close" aria-label="Close">${ICONS.close}</button>
-    <div class="ic-hero">${unitHero(u.id)}</div>
+    <div class="ic-hero">${unitHero(u.id, { wide: true })}</div>
     <div class="ic-body">
       <div class="ic-meta">Unit ${ui + 1} · ${n.type === 'review' ? 'Unit review' : `Lesson ${li + 1} of ${lessons.length}`}</div>
       <h1>${esc(n.type === 'review' ? `Review: ${u.title}` : n.title)}</h1>
@@ -1026,7 +1026,7 @@ async function finishSession(r, back) {
   const cast = unit ? [...new Set(['aliya', ...Object.values(STORIES[`st_${unit.id}`]?.lines || []).map(l => l.sp).filter(Boolean)])].slice(0, 3) : [];
   const art = r.failed ? `<div class="res-art">${character('aliya', { size: 150, mood: 'sad' })}</div>` : unitDone
     ? `<div class="res-art unit-done"><div class="res-rays"></div><div class="res-trophy">${trophyArt(104)}</div>${castLineup(cast, 74, 'happy')}</div>`
-    : `<div class="res-art"><div class="res-rays"></div>${character('aliya', { size: 170, mood: 'dance' })}</div>`;
+    : `<div class="res-art"><div class="res-rays"></div>${character(COURSE.faces ? COURSE.faces[(r.xp + S.totalXP()) % COURSE.faces.length] : 'aliya', { size: 170, mood: 'dance' })}</div>`;
   if (!r.failed) (unitDone ? sfx.fanfare : sfx.complete)();
   const host = app.querySelector('.stage') || stage();
   host.innerHTML = `<div class="results ${unitDone ? 'unit-complete' : ''}" style="--u:${unit?.color || 'var(--brand)'}">

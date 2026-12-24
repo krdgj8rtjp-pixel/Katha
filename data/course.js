@@ -9,6 +9,7 @@ import * as sw from './sw.js';
 import * as siLetters from './letters.js';
 import * as uzLetters from './uz-letters.js';
 import * as taLetters from './ta-letters.js';
+import * as uzExtra from './uz-extra.js';
 import { uzLatin } from '../js/translit.js';
 
 export const COURSES = {
@@ -26,7 +27,10 @@ export const COURSES = {
     tagline: 'everyday Latin American Spanish, the way people talk at home, at church and at the market',
   },
   uz: {
-    ...uz, ...uzLetters, id: 'uz', name: 'Uzbek', native: 'Ўзбекча', lang: 'uz-Cyrl', speechLang: 'uz-UZ', script: 'cyrillic',
+    ...uz, ...uzLetters, ...uzExtra, id: 'uz',
+    // The varied lesson mix (js/session.js): more exercise types, using CHATS and ENDINGS from data/uz-extra.js.
+    mix: true, faces: ['dilnoza', 'ona', 'qiz', 'aliya'],
+    name: 'Uzbek', native: 'Ўзбекча', lang: 'uz-Cyrl', speechLang: 'uz-UZ', script: 'cyrillic',
     mark: 'Ў', currency: 'сўм', color: '#0E8FB0', cast: { kumari: 'dilnoza', nimal: 'aziz', amma: 'ona', thaththa: 'ota', putha: 'ogil', duva: 'qiz', grandpa: 'bobo', grandma: 'buvi' },
     tagline: 'everyday spoken Uzbek, written in Cyrillic — the way people talk at home, over tea and at the bazaar',
     lettersTitle: 'Cyrillic letters', letterIcon: 'Ж', praise: ['Баракалла! (Well done!)', 'Зўр! (Great!)', 'Тўғри! (Right!)'],

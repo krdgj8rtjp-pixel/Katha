@@ -5,6 +5,7 @@ import { sfx } from './sfx.js';
 import * as audio from './audio.js';
 import { state, heartsNow, loseHeart, gems, buy, PRICES, save, MAX_HEARTS } from './store.js';
 import { pick, esc } from './util.js';
+import { burst } from './ui.js';
 import { react } from './characters.js';
 import { COURSE } from '../data/course.js';
 
@@ -101,6 +102,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
 
     if (adaptive && isGraded) adaptive.answer(!!res.ok);
     phase = 'feedback';
+    markAnswer(!!res.ok);
     exHost.querySelectorAll('button, input, textarea').forEach(b => { if (!b.closest('.audio-btns') && !b.classList.contains('w')) b.disabled = true; });
     skipBtn.hidden = true;
     let comboMsg = '';
@@ -109,13 +111,13 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
       if (isGraded && firstAttempt) graded++;
       if (ex.listen || ex.type === 'listen_tiles') listen++;
       if (res.verified) spoke++;
-      if (combo > 0 && combo % 5 === 0 && isGraded) comboMsg = `${combo} in a row!`;
+      if (combo > 0 && combo % 5 === 0 && isGraded) { comboMsg = `${combo} in a row!`; comboBanner(combo); }
       sfx.correct();
       react(exHost, 'happy', 1100);
       const title = comboMsg || res.praise || (res.ok === 'typo' ? 'You have a typo' : pick(praiseNow()));
       fb.innerHTML = `<div class="fb-head">${ICONS.check}<span>${esc(title)}</span></div>
         ${res.ok === 'typo' ? `<div class="fb-sol">${res.solution}</div>` : ''}
-        ${res.meaning ? `<div class="fb-mean">Meaning: ${esc(res.meaning)}</div>` : ''}`;
+        ${res.meaning ? `<div class="fb-mean">Meaning: ${esc(res.meaning)}</div>` : ''}${tipOf(res)}`;
       foot.className = 'lesson-foot good';
       go.className = 'btn go ok';
     } else {
@@ -124,7 +126,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
       react(exHost, 'sad', 1800);
       fb.innerHTML = `<div class="fb-head">${ICONS.close}<span>Correct answer:</span></div>
         <div class="fb-sol">${res.solution || ''}</div>
-        ${res.meaning ? `<div class="fb-mean">Meaning: ${esc(res.meaning)}</div>` : ''}`;
+        ${res.meaning ? `<div class="fb-mean">Meaning: ${esc(res.meaning)}</div>` : ''}${tipOf(res)}`;
       foot.className = 'lesson-foot bad';
       go.className = 'btn go bad';
       if (!isTest && !retried.has(ex._k)) { retried.add(ex._k); queue.push(ex); }
@@ -142,6 +144,21 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     fb.hidden = false;
     go.textContent = 'Continue'; go.disabled = false; go.hidden = false;
     setProgress(1);
+  }
+
+  const tipOf = (res) => (res.tip ? `<div class="fb-tip">${esc(res.tip)}</div>` : '');
+  // Colour the chosen answer, and let a right one sparkle.
+  function markAnswer(ok) {
+    const sel = exHost.querySelector('.choice.sel, .card-choice.sel') || exHost.querySelector('.answer-area');
+    sel?.classList.add(ok ? 'is-right' : 'is-wrong');
+    if (!ok) return;
+    burst(sel || exHost.querySelector('.end-build, .spell-boxes, .spot-w.sel, .memory, .order') || $('.progress'));
+    const pr = $('.progress'); pr.classList.add('gain'); setTimeout(() => pr.classList.remove('gain'), 600);
+  }
+  function comboBanner(n) {
+    host.querySelector('.combo-banner')?.remove();
+    const b = document.createElement('div'); b.className = 'combo-banner'; b.innerHTML = `${ICONS.flame}${n} in a row!`;
+    host.querySelector('.lesson').appendChild(b); setTimeout(() => b.remove(), 1500);
   }
 
   function loseLife() {
@@ -176,8 +193,13 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
       if (choice === 'refill') { $('.hearts-pill b').textContent = heartsNow(); }
       else { cleanup(); onNeedHearts?.(choice); return; }
     }
+    if (phase === 'moving') return;
+    phase = 'moving';
     pos++;
     if (pos >= queue.length) return finish();
+    // The finished exercise slides away before the next one arrives.
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (ctrl?.el && !calm) { ctrl.el.classList.add('leaving'); await new Promise(r => setTimeout(r, 160)); if (!ctrl.el.isConnected) return; }
     show();
   }
 

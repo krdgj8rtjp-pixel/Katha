@@ -1,4 +1,5 @@
 // Little Sri Lankan scenes for the learning path.
+import { UZ_SCENES, uzScene } from './uz-scenes.js';
 import { character, castId } from './characters.js';
 import { UNITS } from '../data/course.js';
 
@@ -223,6 +224,7 @@ const kite = (x, y) => `<g transform="translate(${x} ${y})"><g class="s-kite"><p
 // A scene beside the path: scenery plus a waving character.
 const sceneOf = (unitId) => SCENES[UNITS.find(u => u.id === unitId)?.scene || unitId] || SCENES.u1;
 export function pathScene(unitId, side = 'left') {
+  if (UZ_SCENES[unitId]) return `<div class="path-scene framed ${side}">${uzScene(unitId, character(castId(UZ_SCENES[unitId].who), { size: 58, mood: 'wave' }))}</div>`;
   const sc = sceneOf(unitId);
   return `<div class="path-scene ${side}">
     <svg class="scene-bg" viewBox="0 0 190 160" aria-hidden="true">${sc.art()}</svg>
@@ -231,7 +233,8 @@ export function pathScene(unitId, side = 'left') {
 }
 
 // Bigger version of a unit's scene for the guidebook header.
-export function unitHero(unitId) {
+export function unitHero(unitId, { wide = false } = {}) {
+  if (UZ_SCENES[unitId]) return `<div class="unit-hero ${wide ? 'wide' : 'framed'}">${uzScene(unitId, character(castId(UZ_SCENES[unitId].who), { size: wide ? 128 : 58, mood: 'wave' }), wide ? 'enter' : '')}</div>`;
   const sc = sceneOf(unitId);
   return `<div class="unit-hero"><svg class="scene-bg" viewBox="0 0 190 160" aria-hidden="true">${sc.art()}</svg><div class="scene-char">${character(castId(sc.who), { size: 92, mood: 'wave' })}</div></div>`;
 }
@@ -488,3 +491,6 @@ export function storyScene(id) {
   const art = SCENE_ART[id] || SCENE_ART.st_u1;
   return `<svg class="scene" viewBox="0 0 360 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${art(`sg${++sid}`)}</svg>`;
 }
+
+// Pieces shared with js/uz-scenes.js.
+export const UZ_PARTS = { sky, drift, bird, spinSun, moon, stars, snowOverlay, poplar, roundTree, uzHouse, madrasa, choynak, piyola, nonBread, tapchan, melonPile, blueDome, mosque, sulaimanToo, kazan, tulipS, blossomTree, snowman, taxi, smallChurch, roadSign, kite };

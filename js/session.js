@@ -1,6 +1,6 @@
 // Builds the list of exercises for lessons, reviews, practice and letters.
 import { hasPic } from './pics.js';
-import { LEX, SENT, UNITS, SPEAKERS, DEFAULT_VOICE, COURSE, ALL_LETTERS, LETTER_GROUPS } from '../data/course.js';
+import { LEX, SENT, STORIES, UNITS, SPEAKERS, DEFAULT_VOICE, COURSE, ALL_LETTERS, LETTER_GROUPS } from '../data/course.js';
 import { ro, tkey, isSi } from './lang.js';
 import { shuffle, sample, pick, uniq, siTokens, enTokens } from './util.js';
 import * as audio from './audio.js';
@@ -57,7 +57,14 @@ export function nodeById(id) { return pathNodes().find(n => n.id === id); }
 
 // ---------- single exercise builders
 const PROPER = new Set(['I', "I'm", "I'd", 'Kumari', 'Nimal', 'John', 'Sri', 'Lanka', 'America', 'Sinhala', 'English', 'US', 'USA', 'Sofía', 'Mateo', 'Spanish', 'Mexico', 'United', 'States']);
-const distinctEn = (ids, it) => ids.filter(x => x !== it.id && LEX[x].en !== it.en && LEX[x].si !== it.si);
+const meanings = (x) => new Set([x.en, ...(x.alt || [])].flatMap(t => t.toLowerCase().replace(/\(.*?\)|[?!.]/g, '').split('/').map(p => p.trim())).filter(Boolean));
+const overlap = (a, b) => { const m = meanings(a); return [...meanings(b)].some(t => m.has(t)); };
+const distinctEn = (ids, it) => {
+  const ok = ids.filter(x => x !== it.id && LEX[x].en !== it.en && LEX[x].si !== it.si);
+  if (!COURSE.mix) return ok;
+  const clear = ok.filter(x => !overlap(LEX[x], it)); // салом and ассалому алайкум are both "hello"
+  return clear.length >= 3 ? clear : ok;
+};
 
 function selectSi(it, pool) {
   const others = sample(distinctEn(pool, it), 3).map(item);
@@ -135,8 +142,197 @@ function spread(list) {
   return a;
 }
 
+// ---------- the varied mix (courses with `mix: true`, for now Uzbek)
+// Same words and sentences, more ways to meet them. Rules: no exercise type twice in a row, the least-used
+// type goes next, and the order changes from lesson to lesson so two lessons in a row don't feel alike.
+const isOne = (it) => siTokens(it.si).length === 1;
+const picPool = (ids) => { const seen = new Set(); return ids.filter(id => { const p = picOf({ id }); if (!hasPic(p) || seen.has(p)) return false; seen.add(p); return true; }); };
+
+// Hear a word, tap its picture (no text to lean on).
+function listenPic(it, pool) {
+  if (!caps().listen || !hasPic(picOf(it)) || !audio.canPlay(it.si)) return null;
+  const others = sample(picPool(distinctEn(pool, it)).filter(id => picOf({ id }) !== picOf(it)), 3).map(item);
+  if (others.length < 3) return null;
+  return { type: 'listen_pic', item: it, options: shuffle([it, ...others]), tests: [it.id], listen: true };
+}
+// Spell a word from letter tiles.
+function spell(it) {
+  const word = siTokens(it.si)[0] || '';
+  const letters = Array.from(word);
+  if (!isOne(it) || letters.length < 3 || letters.length > 9 || !letters.every(c => /\p{L}/u.test(c))) return null;
+  const mine = new Set(letters.map(c => c.toLowerCase()));
+  const abc = uniq(Object.values(LEX).flatMap(x => Array.from(x.si.toLowerCase()).filter(c => /\p{L}/u.test(c)))).filter(c => !mine.has(c));
+  return { type: 'spell', item: it, word, tiles: shuffle([...letters, ...sample(abc, letters.length > 6 ? 1 : 2)]), tests: [it.id] };
+}
+const cased = (w, like) => (like[0] !== like[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w);
+// A sentence with one word swapped for another: tap the wrong one.
+function spot(s, itemPool, focus = []) {
+  const toks = s.si.trim().split(/\s+/);
+  if (toks.length < 2) return null;
+  const bare = toks.map(t => siTokens(t)[0] || '');
+  const inS = itemsInSentence(s.id).filter(id => isOne(LEX[id]) && bare.some(b => tkey(b) === tkey(siTokens(LEX[id].si)[0])));
+  const fresh = inS.filter(id => focus.includes(id));
+  const target = pick(fresh.length ? fresh : inS);
+  if (!target) return null;
+  const at = bare.findIndex(b => tkey(b) === tkey(siTokens(LEX[target].si)[0]));
+  const said = new Set(bare.map(tkey));
+  const swap = pick(itemPool.filter(id => isOne(LEX[id]) && LEX[id].en !== LEX[target].en && !said.has(tkey(siTokens(LEX[id].si)[0]))));
+  if (!swap) return null;
+  const wrong = toks.slice();
+  wrong[at] = toks[at].replace(bare[at], cased(siTokens(LEX[swap].si)[0], bare[at]));
+  return { type: 'spot', sent: s, tokens: wrong, at, right: toks[at], tests: [target] };
+}
+function listenFill(s, itemPool, focus) {
+  if (!caps().listen || !audio.canPlay(s.si, s.voice)) return null;
+  const f = fill(s, itemPool, shuffle(focus));
+  return f && { ...f, type: 'listen_fill', listen: true };
+}
+// Turn over cards to pair each picture with its word.
+function memory(ids) {
+  const ok = picPool(ids.filter(id => isOne(LEX[id]) && siTokens(LEX[id].si)[0].length <= 10));
+  return ok.length >= 4 ? { type: 'memory', pairs: sample(ok, 4).map(item), tests: [] } : null;
+}
+// Six quick true-or-false cards.
+function quick(ids, pool) {
+  const six = sample(uniq(ids), 6).map(item);
+  if (six.length < 4) return null;
+  const truths = shuffle(six.map((_, i) => i % 2 === 0));
+  const cards = six.map((it, i) => {
+    if (truths[i]) return { item: it, shown: it, ok: true };
+    const other = sample(distinctEn(pool, it).filter(id => picOf({ id }) !== picOf(it)), 1)[0];
+    return other ? { item: it, shown: item(other), ok: false } : { item: it, shown: it, ok: true };
+  });
+  return { type: 'quick', cards, tests: cards.map(c => c.item.id) };
+}
+// A short exchange: someone speaks, you choose the reply that fits.
+function chats(known, focus, n, used = new Set()) {
+  const has = new Set(known);
+  const all = (COURSE.CHATS || []).filter(c => [c.a, c.b, ...c.wrong].every(id => has.has(id)) && !used.has(c));
+  const near = all.filter(c => focus.includes(c.a) || focus.includes(c.b));
+  const got = [...shuffle(near), ...shuffle(all.filter(c => !near.includes(c)))].slice(0, n);
+  return got.map(c => { used.add(c); return { type: 'chat', prompt: sent(c.a), answer: c.b, options: shuffle([c.b, ...c.wrong]).map(sent), tests: itemsInSentence(c.b) }; });
+}
+// Snap the right ending onto a word.
+function endings(lessonIds, n) {
+  return sample((COURSE.ENDINGS || []).filter(w => lessonIds.includes(w.lesson)), n)
+    .map(w => ({ type: 'ending', word: w, options: shuffle([w.end, ...w.wrong]), tests: [] }));
+}
+// Put the opening of a story you've read back in order.
+function storyOrder(storyId) {
+  const lines = (STORIES[storyId]?.lines || []).filter(l => !l.q).slice(0, 4);
+  if (lines.length < 4 || new Set(lines.map(l => l.si)).size < 4) return null;
+  return { type: 'order', title: STORIES[storyId].title, lines, tests: [] };
+}
+
+// Hands out exercises, always from the type used least so far.
+function dealer() {
+  const used = {};
+  let last = '';
+  return (makers) => {
+    const order = shuffle(Object.keys(makers)).sort((a, b) => (used[a] || 0) + (a === last ? 2 : 0) - (used[b] || 0) - (b === last ? 2 : 0));
+    for (const k of order) {
+      const ex = makers[k]();
+      if (ex) { used[k] = (used[k] || 0) + 1; last = k; return ex; }
+    }
+    return null;
+  };
+}
+const wordChecks = (it, pool) => ({
+  ...(hasPic(picOf(it)) ? { select_si: () => selectSi(it, pool) } : {}),
+  select_en: () => selectEn(it, pool), listen_pic: () => listenPic(it, pool), spell: () => spell(it),
+});
+const understand = (s, sentPool, pool, focus) => ({
+  tiles_en: () => tilesEn(s, sentPool), spot: () => spot(s, pool, focus), listen_fill: () => listenFill(s, pool, focus),
+});
+const produce = (s, sentPool, pool, focus) => ({
+  tiles_si: () => tilesSi(s, sentPool, pool), fill: () => fill(s, pool, shuffle(focus)),
+  listen_tiles: () => (caps().listen && siTokens(s.si).length > 1 && audio.canPlay(s.si, s.voice) ? tilesSi(s, sentPool, pool, true) : null),
+});
+const gameFor = (k, ids, pool) => {
+  const games = [() => memory(ids), () => match(ids), () => quick(ids, pool)];
+  for (let i = 0; i < 3; i++) { const g = games[(k + i) % 3](); if (g) return g; }
+  return null;
+};
+
+function buildMixedLesson(node) {
+  const C = caps();
+  const first = !lessonDone(node.id) || !!state.lessons[node.id]?.skipped;
+  const before = lessonsUpTo(node.id);
+  const nth = before.length - 1;
+  const earlier = uniq(before.flatMap(n => n.items)).filter(id => !node.items.includes(id));
+  const pool = uniq([...node.items, ...earlier]);
+  const sentPool = uniq([...node.sentences, ...before.flatMap(n => n.sentences)]);
+  const items = node.items.map(item);
+  const deal = dealer();
+  const out = [];
+
+  // 1. Meet the words two at a time, each checked in a different way.
+  for (let i = 0; i < items.length; i += 2) {
+    const chunk = items.slice(i, i + 2);
+    if (first) chunk.forEach(it => out.push({ type: 'teach', item: it, tests: [] }));
+    shuffle(chunk).forEach(it => out.push(deal(wordChecks(it, pool))));
+  }
+  // 2. A game with today's words and a few older ones.
+  const game = gameFor(nth, [...node.items, ...sample(earlier, 4)], pool);
+  if (game) out.push(game);
+
+  // 3. Sentences: understand each one, then build it, with replies, endings and speaking in between.
+  const sents = shuffle(node.sentences).map(sent);
+  const a = sents.map(s => deal(understand(s, sentPool, pool, node.items))).filter(Boolean);
+  const b = shuffle(sents).map(s => deal(produce(s, sentPool, pool, node.items))).filter(Boolean);
+  const extra = [...chats(sentPool, node.sentences, 1), ...endings([node.id], first ? 1 : 2)];
+  const short = items.filter(it => siTokens(it.si).length <= 2);
+  if (short.length) extra.push(typeSi(pick(short)));
+  if (extra[0]) a.push(extra[0]);
+  if (extra[1]) a.push(extra[1]);
+  b.push(...extra.slice(2));
+  if (C.speak && sents.length) b.push(speak(pick(sents)));
+  out.push(...spread([...shuffle(a), ...shuffle(b)]));
+  return { kind: 'lesson', nodeId: node.id, title: node.title, exercises: spread(out.filter(Boolean)), teach: node.items, xp: first ? 10 : 5 };
+}
+
+function buildMixedReview(node) {
+  const C = caps();
+  const unit = unitOf(node.id), ui = UNITS.indexOf(unit);
+  const lessons = unit.path.filter(n => n.type === 'lesson');
+  const ids = lessons.flatMap(n => n.items), sids = lessons.flatMap(n => n.sentences);
+  const pool = uniq([...ids, ...learnedItemIds()]);
+  const known = uniq(lessonsUpTo(node.id).flatMap(n => n.sentences));
+  const deal = dealer();
+  const out = sample(ids, 4).map(id => deal(wordChecks(item(id), pool)));
+  out.push(gameFor(ui, sample(ids, 8), pool), gameFor(ui + 1, sample(ids, 8), pool));
+  const story = unit.path.find(n => n.type === 'story');
+  if (story) out.push(storyOrder(story.id));
+  sample(sids, 6).map(sent).forEach((s, i) => out.push(deal((i % 2 ? understand : produce)(s, sids, pool, ids))));
+  out.push(...chats(known, sids, 2), ...endings(lessons.map(n => n.id), 2));
+  const short = ids.map(item).filter(it => siTokens(it.si).length <= 2);
+  if (short.length) out.push(typeSi(pick(short)));
+  if (C.speak) out.push(speak(sent(pick(sids))));
+  return { kind: 'review', nodeId: node.id, title: `Unit ${ui + 1} review`, exercises: spread(shuffle(out.filter(Boolean))), teach: [], xp: lessonDone(node.id) && !state.lessons[node.id]?.skipped ? 10 : 20 };
+}
+
+function mixedPractice(ids, pool, listening) {
+  const C = caps(), deal = dealer();
+  const done = pathNodes().filter(n => n.type === 'lesson' && lessonDone(n.id));
+  const sids = uniq(knownSentences());
+  const out = [];
+  if (listening) {
+    ids.slice(0, 5).map(item).forEach(it => out.push(deal({ listen_pic: () => listenPic(it, pool), listen_select: () => (audio.canPlay(it.si) ? listenSelect(it, pool) : null) })));
+    sample(sids, 6).map(sent).forEach(s => out.push(deal({ listen_fill: () => listenFill(s, pool, []), listen_tiles: () => (audio.canPlay(s.si, s.voice) ? tilesSi(s, sids, pool, true) : null) })));
+    return out.filter(Boolean);
+  }
+  ids.slice(0, 6).map(item).forEach(it => out.push(deal({ ...wordChecks(it, pool), ...(siTokens(it.si).length <= 2 ? { type_si: () => typeSi(it) } : {}) })));
+  out.push(gameFor(Math.floor(Math.random() * 3), ids, pool));
+  const near = sids.filter(sid => itemsInSentence(sid).some(i => ids.includes(i)));
+  sample(near, 4).map(sent).forEach((s, i) => out.push(deal((i % 2 ? understand : produce)(s, sids, pool, ids))));
+  out.push(...chats(sids, near, 1), ...endings(done.map(n => n.id), 1));
+  if (C.speak && near.length) out.push(speak(sent(pick(near))));
+  return out.filter(Boolean);
+}
+
 // ---------- sessions
 export function buildLesson(node) {
+  if (COURSE.mix) return buildMixedLesson(node);
   const C = caps();
   const first = !lessonDone(node.id) || !!state.lessons[node.id]?.skipped;
   const unit = unitOf(node.id);
@@ -177,6 +373,7 @@ export function buildLesson(node) {
 }
 
 export function buildUnitReview(node) {
+  if (COURSE.mix) return buildMixedReview(node);
   const C = caps();
   const unit = unitOf(node.id);
   const lessons = unit.path.filter(n => n.type === 'lesson');
@@ -219,7 +416,8 @@ export function buildPractice(mode = 'smart') {
     if (!out.length) return null;
     return { kind: 'practice', nodeId: null, title: 'Speaking practice', exercises: out, teach: [], xp: 10 };
   }
-  if (mode === 'listening' && C.listen) {
+  if (COURSE.mix) out.push(...mixedPractice(ids, pool, mode === 'listening' && C.listen));
+  else if (mode === 'listening' && C.listen) {
     ids.slice(0, 5).forEach(id => { const it = item(id); if (audio.canPlay(it.si)) out.push(listenSelect(it, pool)); });
     const sids = uniq(knownSentences()).filter(sid => itemsInSentence(sid).some(i => ids.includes(i)) || true);
     sample(sids, 6).forEach(sid => { const s = sent(sid); if (audio.canPlay(s.si, s.voice)) out.push(tilesSi(s, sids, pool, true)); });

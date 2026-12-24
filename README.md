@@ -54,6 +54,12 @@ and can sync your progress across devices through a free Supabase project.
 - **Exercises**: new-word cards, picture choice, meaning choice, match pairs, translate with word tiles (or type),
   build Sinhala sentences from tiles, listen-and-tap, fill in the blank, write it (romanized typing is fine), and speak (record and compare).
   Tap any Sinhala word for its meaning.
+- **The varied mix** (Uzbek so far; `mix: true` in `data/course.js`): nine more exercise types. Hear a word and tap its picture,
+  spell it from letter tiles, find the one wrong word in a sentence, hear a sentence and fill the gap, memory cards, quick true or
+  false, choose a reply, finish the word with the right ending, and put a story back in order. `js/session.js` always deals the
+  type used least so far, so lessons don't repeat themselves. The screens are in `js/games.js`. The replies (`CHATS`) and word
+  endings (`ENDINGS`) are in `data/uz-extra.js` and only use sentences and words the course already teaches, so they need no new audio.
+- **Uzbek scenes**: every unit has its own animated picture (`js/uz-scenes.js`).
 - **Letters**: a script trainer covering vowels, consonants and vowel signs, with strength bars per letter.
 - **Practice**: spaced-repetition review of your weakest words, a mistakes review, listening practice, and a word list with strength meters.
 - **Motivation**: XP, daily goal, streaks (with streak freezes and milestone gifts), hearts, gems, daily quests and a daily chest,
@@ -72,6 +78,7 @@ css/app.css                               all styles (light + dark)
 js/                                       app code — no framework, no build step needed
   app.js       screens and routing        session.js   builds lessons/reviews/practice
   exercises.js exercise screens           player.js    runs a lesson (hearts, feedback)
+  games.js     newer exercise types     uz-scenes.js pictures for the Uzbek units
   story.js     story player               store.js     progress, streaks, gems, merging
   sync.js      Supabase sign-in + sync    audio.js     plays clips / device voice
   translit.js  romanization + answer matching
@@ -79,6 +86,7 @@ js/                                       app code — no framework, no build st
 data/course.js                            the list of courses; the app reads the current one through it
 data/si.js, es.js, uz.js, ta.js, sw.js   each course's content (words, sentences, stories, units)
 data/letters.js, uz-letters.js, ta-letters.js   letters trainers (Sinhala, Uzbek Cyrillic, Tamil)
+data/uz-extra.js                          conversation replies and word endings for the Uzbek course
 js/lang.js                                small helpers for script/language differences between courses
 data/letters.js                           the letters trainer
 audio/                                    generated .mp3 clips + index.json
