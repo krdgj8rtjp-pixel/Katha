@@ -4,7 +4,7 @@ import { LEX, SENT, STORIES, UNITS, SPEAKERS, DEFAULT_VOICE, COURSE, ALL_LETTERS
 import { ro, tkey, isSi } from './lang.js';
 import { shuffle, sample, pick, uniq, siTokens, enTokens } from './util.js';
 import * as audio from './audio.js';
-import { state, learnedItemIds, weakestItems, pathNodes, lessonDone } from './store.js';
+import { state, learnedItemIds, weakestItems, activeMisses, pathNodes, lessonDone } from './store.js';
 import { recall } from './srs.js';
 
 // ---------- data helpers
@@ -399,15 +399,35 @@ export function buildUnitReview(node) {
   return { kind: 'review', nodeId: node.id, title: `Unit ${UNITS.indexOf(unit) + 1} review`, exercises: spread(shuffle(out)), teach: [], xp: lessonDone(node.id) && !state.lessons[node.id]?.skipped ? 10 : 20 };
 }
 
+// "My mistakes": each thing you missed comes back once, often in a different kind of exercise.
+export const MISTAKES_PER_SESSION = 10;
+function buildMistakes(learned) {
+  const open = activeMisses().slice(0, MISTAKES_PER_SESSION);
+  if (!open.length) return null;
+  const pool = learned, sids = uniq(knownSentences()), deal = dealer(), C = caps();
+  const word = (it) => ({
+    ...wordChecks(it, pool),
+    ...(siTokens(it.si).length <= 2 ? { type_si: () => typeSi(it) } : {}),
+    ...(C.listen && audio.canPlay(it.si) ? { listen_select: () => listenSelect(it, pool) } : {}),
+  });
+  const sentence = (s) => {
+    const near = uniq([s.id, ...sids]), focus = itemsInSentence(s.id);
+    return { ...understand(s, near, pool, focus), ...produce(s, near, pool, focus) };
+  };
+  const out = open.map(({ info }) => {
+    if (info.kind === 'ending') return { type: 'ending', word: info.word, options: shuffle([info.word.end, ...info.word.wrong]), tests: [] };
+    if (info.kind === 'chat') { const c = info.chat; return { type: 'chat', prompt: sent(c.a), answer: c.b, options: shuffle([c.b, ...c.wrong]).map(sent), tests: itemsInSentence(c.b) }; }
+    return deal(info.kind === 'word' ? word(item(info.id)) : sentence(sent(info.id)));
+  }).filter(Boolean);
+  return out.length ? { kind: 'practice', nodeId: null, title: 'My mistakes', exercises: spread(shuffle(out)), teach: [], xp: 10 } : null;
+}
+
 export function buildPractice(mode = 'smart') {
   const C = caps();
   const learned = learnedItemIds();
   if (learned.length < 3) return null;
-  let ids;
-  if (mode === 'mistakes') {
-    ids = learned.filter(id => (state.srs[id].lapses || 0) > 0).sort((a, b) => state.srs[b].last - state.srs[a].last).slice(0, 8);
-    if (ids.length < 3) ids = weakestItems(8);
-  } else ids = weakestItems(8);
+  if (mode === 'mistakes') return buildMistakes(learned);
+  const ids = weakestItems(8);
   const pool = uniq([...ids, ...learned]);
   const out = [];
   if (mode === 'speaking') {
@@ -436,7 +456,7 @@ export function buildPractice(mode = 'smart') {
     if (C.speak && sids.length) out.push(speak(sent(pick(sids))));
   }
   if (!out.length) return null;
-  return { kind: 'practice', nodeId: null, title: mode === 'listening' ? 'Listening practice' : mode === 'mistakes' ? 'Mistakes review' : 'Practice', exercises: spread(shuffle(out)), teach: [], xp: 10 };
+  return { kind: 'practice', nodeId: null, title: mode === 'listening' ? 'Listening practice' : 'Practice', exercises: spread(shuffle(out)), teach: [], xp: 10 };
 }
 
 // ---------- tests: "Find my level" (placement) and "Jump here?"

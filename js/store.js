@@ -2,7 +2,7 @@
 // counters are kept per device, rewards are sets of claim ids, and cards keep
 // the newest review. See merge() below.
 import { review, strength, recall } from './srs.js';
-import { UNITS, LEX, COURSES } from '../data/course.js';
+import { SENT, COURSE, UNITS, LEX, COURSES } from '../data/course.js';
 
 const KEY = 'katha.v1';
 const DEV_KEY = 'katha.device';
@@ -30,6 +30,7 @@ export function blank() {
     profile: { name: '', goal: 20, created: Date.now(), onboarded: false, u: 0, avatar: 'aliya', course: 'si',
       settings: { sound: true, roman: true, hearts: true, listening: true, speaking: true, speechCheck: true } },
     lessons: {}, srs: {}, letters: {},
+    misses: {}, // what you got wrong: { key: { n, at, ok, last } } (see activeMisses)
     log: {}, claims: {}, purchases: {}, frozen: {}, boosts: {},
     hearts: { n: MAX_HEARTS, ts: Date.now(), u: 0 },
     speakOff: 0, listenOff: 0,
@@ -41,8 +42,14 @@ function fill(s) {
   const out = { ...b, ...s };
   out.profile = { ...b.profile, ...(s.profile || {}) };
   out.profile.settings = { ...b.profile.settings, ...((s.profile || {}).settings || {}) };
-  for (const k of ['lessons', 'srs', 'letters', 'log', 'claims', 'purchases', 'frozen', 'boosts']) out[k] = out[k] || {};
+  for (const k of ['lessons', 'srs', 'letters', 'misses', 'log', 'claims', 'purchases', 'frozen', 'boosts']) out[k] = out[k] || {};
   out.hearts = out.hearts || b.hearts;
+  // Progress saved before "My mistakes" existed: start the list from words that were missed and are still weak.
+  if (!out.missesOn) {
+    out.misses = { ...out.misses };
+    for (const [id, c] of Object.entries(out.srs)) if ((c.lapses || 0) > 0 && strength(c) < 3 && !out.misses[id]) out.misses[id] = { n: c.lapses, at: c.last || 0, ok: 0, last: c.last || 0 };
+    out.missesOn = 1;
+  }
   return out;
 }
 
@@ -319,8 +326,45 @@ export function recordSession(r) {
   }
   for (const [id, good] of Object.entries(r.items || {})) state.srs[id] = review(state.srs[id], good, now);
   for (const [ch, good] of Object.entries(r.letters || {})) state.letters[ch] = review(state.letters[ch], good, now);
+  recordMisses(r.missed || [], r.hits || [], now);
   if (r.kind === 'review' && r.nodeId) state.claims['unit:' + r.nodeId] = state.claims['unit:' + r.nodeId] || now;
   if (dayTotals().xp >= (state.profile.goal || 20)) state.claims['goal:' + today()] = state.claims['goal:' + today()] || now;
+  save();
+}
+
+// ---------- my mistakes
+// A key is a word id, a sentence id, "end:<stem>+<ending>" or "chat:<prompt>><reply>". Getting one right in two
+// later sessions clears it. Cleared entries are kept (ok >= CLEAR_AFTER) so another device can't bring them back.
+export const CLEAR_AFTER = 2;
+function recordMisses(missed, hits, now) {
+  for (const k of new Set(missed)) state.misses[k] = { n: (state.misses[k]?.n || 0) + 1, at: now, ok: 0, last: now };
+  for (const k of new Set(hits)) {
+    const m = state.misses[k];
+    if (!missed.includes(k) && m && m.ok < CLEAR_AFTER) state.misses[k] = { ...m, ok: m.ok + 1, last: now };
+  }
+}
+// What a key stands for in the current course, or null if it belongs to another one.
+export function missInfo(key) {
+  if (key.startsWith('end:')) {
+    const w = (COURSE.ENDINGS || []).find(x => key === `end:${x.stem}+${x.end}`);
+    return w ? { kind: 'ending', word: w, si: w.stem + w.end, en: w.en } : null;
+  }
+  if (key.startsWith('chat:')) {
+    const c = (COURSE.CHATS || []).find(x => key === `chat:${x.a}>${x.b}`);
+    return c ? { kind: 'chat', chat: c, si: `${SENT[c.a].si} ${SENT[c.b].si}`, en: `“${SENT[c.a].en}” “${SENT[c.b].en}”` } : null;
+  }
+  if (LEX[key]) return { kind: 'word', id: key, si: LEX[key].si, en: LEX[key].en };
+  const s = SENT[key];
+  return s ? { kind: 'sentence', id: key, si: s.si, en: s.en } : null;
+}
+// Open mistakes in this course, most often missed first.
+export function activeMisses() {
+  return Object.entries(state.misses).filter(([, m]) => m.ok < CLEAR_AFTER).map(([key, m]) => ({ key, ...m, info: missInfo(key) }))
+    .filter(m => m.info).sort((a, b) => b.n - a.n || b.at - a.at);
+}
+export function clearMiss(key) {
+  const m = state.misses[key] || { n: 1, at: Date.now() };
+  state.misses[key] = { ...m, ok: CLEAR_AFTER, last: Date.now() };
   save();
 }
 
@@ -382,7 +426,7 @@ export function merge(a, b) {
     if (!x || !y) { out.lessons[id] = x || y; continue; }
     out.lessons[id] = { done: Math.max(x.done, y.done), best: Math.max(x.best || 0, y.best || 0), first: Math.min(x.first || Infinity, y.first || Infinity), last: Math.max(x.last || 0, y.last || 0), ...(x.skipped && y.skipped ? { skipped: true } : {}) };
   }
-  for (const k of ['srs', 'letters']) {
+  for (const k of ['srs', 'letters', 'misses']) {
     for (const id of new Set([...Object.keys(a[k]), ...Object.keys(b[k])])) {
       const x = a[k][id], y = b[k][id];
       out[k][id] = !x ? y : !y ? x : (y.last > x.last ? y : x);

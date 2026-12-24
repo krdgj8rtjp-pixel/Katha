@@ -21,7 +21,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
   const adaptive = session.adaptive || null;
   const queue = session.exercises.map((e, i) => ({ ...e, _k: i }));
   const retried = new Set();
-  const items = {}, letters = {};
+  const items = {}, letters = {}, missed = new Set(), hits = new Set();
   let pos = 0, ctrl = null, phase = 'answer', mistakes = 0, combo = 0, maxCombo = 0, firstTry = 0, graded = 0, listen = 0, spoke = 0;
   const start = Date.now();
 
@@ -100,6 +100,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     for (const [ch, v] of Object.entries(res.letters || {})) if (!(ch in letters)) letters[ch] = v;
     for (const ch of ex.testsLetters || []) if (!(ch in letters)) letters[ch] = !!res.ok;
 
+    if (firstAttempt && !isTest) noteMiss(ex, res, isGraded);
     if (adaptive && isGraded) adaptive.answer(!!res.ok);
     phase = 'feedback';
     markAnswer(!!res.ok);
@@ -144,6 +145,14 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     fb.hidden = false;
     go.textContent = 'Continue'; go.disabled = false; go.hidden = false;
     setProgress(1);
+  }
+
+  // Remember exactly what was missed, for "My mistakes". Speaking is left out: a miss there can be the microphone's fault.
+  function noteMiss(ex, res, isGraded) {
+    for (const [id, ok] of Object.entries(res.items || {})) (ok ? hits : missed).add(id);
+    if (!isGraded || ex.type === 'speak') return;
+    const key = ex.type === 'ending' ? `end:${ex.word.stem}+${ex.word.end}` : ex.type === 'chat' ? `chat:${ex.prompt.id}>${ex.answer}` : ex.sent?.id || ex.item?.id;
+    if (key) (res.ok ? hits : missed).add(key);
   }
 
   const tipOf = (res) => (res.tip ? `<div class="fb-tip">${esc(res.tip)}</div>` : '');
@@ -226,7 +235,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     const perfect = mistakes === 0;
     const accuracy = graded ? Math.round((firstTry / graded) * 100) : 100;
     const bonus = perfect && session.kind !== 'letters' ? 5 : 0;
-    onComplete({ kind: session.kind, nodeId: session.nodeId, title: session.title, xp: session.xp + bonus, bonus, perfect, accuracy, maxCombo, ms: Date.now() - start, listen, spoke, items, letters,
+    onComplete({ kind: session.kind, nodeId: session.nodeId, title: session.title, xp: session.xp + bonus, bonus, perfect, accuracy, maxCombo, ms: Date.now() - start, listen, spoke, items, letters, missed: [...missed], hits: [...hits],
       ...(isTest ? { test: session.test, target: session.target, failed, mistakes, placed: adaptive?.result() } : {}) });
   }
 
