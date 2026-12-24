@@ -1216,3 +1216,17 @@ body:has(.node-pop) .nudge.float { display: none; }
   .chat-row { gap: 8px; } .chat-face svg { width: 58px; height: 64px; } .chat .bubble { padding: 10px; gap: 8px; } .chat .bubble .si { font-size: 18px; }
   .mem-face b { font-size: 14px; } .mem-face b.long { font-size: 11px; } .memory { gap: 7px; }
 }
+
+/* password reset and daily reminder */
+.auth-form .forgot { display: block; margin: 10px 0 0; padding: 8px 0; text-align: left; }
+.auth-form [hidden] { display: none; }
+.reminder-box .rm-test { padding: 12px 0 2px; }
+.reminder-box .settings > p { margin: 0; }
+body:has(.modal-wrap) .upd { display: none; } /* the update card waits while a dialog is open */
+.modal-body:has(.auth-form) { width: 100%; align-self: stretch; } .modal .auth-form { width: 100%; }
+
+/* avatar picker */
+.av-change { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; } .av-change .char { border-radius: 50%; overflow: hidden; background: var(--soft); }
+.av-modal .modal-body { width: 100%; max-width: none; overflow-y: auto; overscroll-behavior: contain; max-height: 62vh; max-height: 62dvh; -webkit-overflow-scrolling: touch; }
+.av-sheet { text-align: left; } .av-sheet h3 { margin: 10px 2px 8px; font-size: 15px; color: var(--ink-2); }
+.av-sheet .av-pick { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); } .av-sheet .av-opt { min-height: 68px; }

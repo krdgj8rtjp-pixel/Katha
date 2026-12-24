@@ -69,6 +69,31 @@ function person({ skin, shade, hairBack = '', hairFront = '', extrasHead = '', e
   </g>`;
 }
 
+// A tilted oval drawn as a path: the .char styles move the origin of SVG rotate() transforms.
+const tilt = (x, y, rx, ry, deg, fill) => { const a = deg * Math.PI / 180, dx = Math.sin(a) * ry, dy = -Math.cos(a) * ry, f = (v) => v.toFixed(1);
+  return `<path d="M${f(x + dx)} ${f(y + dy)} A${rx} ${ry} ${deg} 1 1 ${f(x - dx)} ${f(y - dy)} A${rx} ${ry} ${deg} 1 1 ${f(x + dx)} ${f(y + dy)}Z" fill="${fill}"/>`; };
+// Animals share the people's face parts, so they blink, talk and cheer the same way.
+function animal({ fur, dark, belly, scarf, behind = '', marks = '', muzzle = '', beak = '', lids = '', lip = '#4a2a1e', face = [29, 30] }) {
+  return `
+  <ellipse cx="60" cy="129" rx="34" ry="3.5" fill="#000" opacity=".08"/>
+  <g class="rig">
+    ${arm(fur, dark)}
+    <path d="M18 132 C20 107 35 93 60 93 C85 93 100 107 102 132 Z" fill="${fur}"/>
+    <path d="M40 132 C40 114 48 106 60 106 C72 106 80 114 80 132Z" fill="${belly}"/>
+    <path d="M36 90 q24 18 48 0 l3 11 q-27 17 -54 0z" fill="${scarf}"/>
+    <g class="head">
+      ${behind}
+      <ellipse cx="60" cy="57" rx="${face[0]}" ry="${face[1]}" fill="${fur}"/>
+      ${marks}
+      ${muzzle}
+      ${eyes()}
+      ${lids ? `<path d="M43 52.5 a6 6.6 0 0 1 12 0z M65 52.5 a6 6.6 0 0 1 12 0z" fill="${lids}"/>` : ''}
+      ${beak || mouths(lip)}
+    </g>
+    <g class="cheer">${POSES.cheer(fur, dark)}</g>
+  </g>`;
+}
+
 const flower = (x, y) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-5" rx="3.6" ry="5.4" fill="#fffaf0" stroke="#f1d9b5" stroke-width=".6" transform="rotate(${a})"/>`).join('')}<circle r="2.6" fill="#f5b731"/></g>`;
 
 const BUILD = {
@@ -374,7 +399,111 @@ const BUILD = {
       <g class="trunk"><path d="M52 68 q-3 30 9 38 10 5 15 -4 -6 2 -10 -4 -4 -8 0 -30z" fill="#9BAECB"/><path d="M56 80v3M57 90v3" stroke="#7F93B4" stroke-width="2" stroke-linecap="round"/></g>
     </g>
   </g>`,
+  // ---- Avatars only: more people, and animals from the places the courses are set in.
+  emma: (pose) => person({
+    skin: '#F6D2B5', shade: '#DDAE8A', browColor: '#B98A3E', lashes: true, lip: '#A8443F',
+    shirt: '#3E7CB8',
+    shirtExtras: `<path d="M44 94 Q60 110 76 94" stroke="#fff" stroke-width="4" fill="none"/>`,
+    hairBack: `<path d="M29 56 C26 28 44 19 60 19 C76 19 94 28 91 56 C92 74 94 86 88 96 C82 92 84 82 84 74 L36 74 C36 82 38 92 32 96 C26 86 28 74 29 56Z" fill="#E3B352"/>`,
+    hairFront: `<path d="M32 55 C32 32 45 24 60 24 C76 24 88 32 88 55 C84 43 77 37 68 35 C58 42 44 44 37 46 C34 48 33 51 32 55Z" fill="#EFC568"/><path d="M68 35 C60 40 52 42 44 43" stroke="#D09F3C" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+  }, pose),
+  ruby: (pose) => person({
+    skin: '#F7CDB0', shade: '#DFA685', browColor: '#A34A1C', lashes: true, lip: '#A8443F',
+    shirt: '#2F8F6B',
+    shirtExtras: `<path d="M46 93 Q60 104 74 93" stroke="#F4E3B8" stroke-width="3.4" fill="none"/>`,
+    hairBack: `<g fill="#C4551F">${[[32, 38, 12], [44, 26, 12], [60, 21, 13], [76, 26, 12], [88, 38, 12], [27, 54, 11], [93, 54, 11], [28, 70, 10], [92, 70, 10], [34, 82, 8], [86, 82, 8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}<path d="M34 40 h52 v34 h-52z"/></g>`,
+    hairFront: `<g fill="#D9672A">${[[38, 38, 7], [48, 32, 8], [60, 30, 8], [72, 32, 8], [82, 38, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`,
+    extrasFace: `<g fill="#D98A5E" opacity=".8">${[[42, 62], [46, 64], [50, 62], [70, 62], [74, 64], [78, 62]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1"/>`).join('')}</g>`,
+  }, pose),
+  sam: (pose) => person({
+    skin: '#E9BC98', shade: '#CD9872', browColor: '#8d8890', lip: '#7a3b30',
+    shirt: '#4A5568',
+    shirtExtras: `<path d="M48 92 L60 106 L72 92 L68 89 L60 99 L52 89Z" fill="#7FA7C9"/><path d="M60 106 V132" stroke="#39424F" stroke-width="2"/>`,
+    extrasFace: `<path d="M34.5 60 C36 80 48 88 60 88 C72 88 84 80 85.5 60 C82 69 75 73 69.5 72.5 C66 65 54 65 50.5 72.5 C45 73 38 69 34.5 60Z" fill="#A8A4AA"/><path d="M50 67 q5 -4 10 -1 q5 -3 10 1 q-5 2.4 -10 .4 q-5 2 -10 -.4z" fill="#BDB9BF"/>`,
+    extrasHead: `<path d="M48 34 q8 -5 16 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>`,
+  }, pose),
+  leo: (pose) => person({
+    skin: '#F0C5A2', shade: '#D6A07A', browColor: '#5A3A22', lip: '#7a3b30',
+    shirt: '#C95B3C',
+    shirtExtras: `<path d="M42 95 C42 108 50 114 60 114 C70 114 78 108 78 95" stroke="#A9462B" stroke-width="5" fill="none"/><path d="M53 108 V120 M67 108 V120" stroke="#F4E9D8" stroke-width="2.4" stroke-linecap="round"/>`,
+    hairFront: `<path d="M32 54 C29 32 42 20 60 20 C80 18 92 32 88 54 C86 46 83 41 79 38 C73 42 66 34 58 37 C50 40 44 36 40 40 C36 43 33 48 32 54Z" fill="#6B4526"/><path d="M50 22 q8 -6 18 -2" stroke="#6B4526" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    extrasFace: `<g fill="none" stroke="#24304A" stroke-width="2.4"><rect x="39" y="47" width="16.5" height="14" rx="5"/><rect x="64.5" y="47" width="16.5" height="14" rx="5"/><path d="M55.5 52.5 q4.5 -2.4 9 0"/></g>`,
+  }, pose),
+  mei: (pose) => person({
+    skin: '#F2CDA6', shade: '#D8A97F', browColor: '#17131a', lashes: true, lip: '#A8443F',
+    shirt: '#F0A6B4',
+    shirtExtras: `<path d="M48 92 L60 103 L72 92 L69 89 L60 97 L51 89Z" fill="#fff"/>`,
+    hairBack: `<path d="M27 58 C24 28 42 18 60 18 C78 18 96 28 93 58 L92 80 Q86 84 80 82 L40 82 Q34 84 28 80Z" fill="#1d1a22"/>`,
+    hairFront: `<path d="M32 53 C32 32 45 24 60 24 C75 24 88 32 88 53 L84 45 C76 47 44 47 36 45Z" fill="#26222c"/><path d="M42 31 Q58 25 74 30" stroke="#4a4454" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+  }, pose),
+  kai: (pose) => person({
+    skin: '#E2B187', shade: '#C69066', browColor: '#1d1712', lip: '#7a3b30',
+    shirt: '#7A5CC7',
+    shirtExtras: `<path d="M42 95 C42 108 50 114 60 114 C70 114 78 108 78 95" stroke="#6246AC" stroke-width="5" fill="none"/><path d="M54 109 V121 M66 109 V121" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`,
+    hairFront: `<path d="M33 53 C33 46 35 42 38 39 L82 39 C85 42 87 46 87 53 L82 45 L72 47 L64 43 L54 47 L44 44 L38 46Z" fill="#1d1712"/>`,
+    extrasHead: `<path d="M32 42 C31 20 46 13 60 13 C74 13 89 20 88 42 Q60 33 32 42Z" fill="#2FB3A6"/><path d="M46 38 Q60 27 74 38" stroke="#1F8B81" stroke-width="3" fill="none"/><circle cx="60" cy="14" r="2.6" fill="#1F8B81"/>`,
+  }, pose),
+  leopard: () => animal({
+    fur: '#D9DCE4', dark: '#AEB4C2', belly: '#F7F8FB', scarf: '#1F6FB5',
+    behind: `${[33, 87].map(x => `<circle cx="${x}" cy="33" r="11" fill="#AEB4C2"/><circle cx="${x}" cy="34" r="6" fill="#F4B9C8"/>`).join('')}`,
+    marks: `<g fill="none" stroke="#7C8396" stroke-width="2.6" stroke-linecap="round"><path d="M53 31 q3 4 0 7 M60 29 v8 M67 31 q-3 4 0 7 M36 44 q4 0 5 4 M84 44 q-4 0 -5 4 M32 58 q4 1 5 4 M88 58 q-4 1 -5 4 M34 70 q4 0 5 3 M86 70 q-4 0 -5 3"/></g>`,
+    muzzle: `<ellipse cx="60" cy="71" rx="17" ry="12" fill="#F7F8FB"/><path d="M55.5 62.5 h9 l-4.5 5z" fill="#E58AA0"/><path d="M42 70 l-9 -1.5 M42 74 l-9 1.5 M78 70 l9 -1.5 M78 74 l9 1.5" stroke="#8A91A2" stroke-width="1.2" stroke-linecap="round"/>`,
+  }),
+  lion: () => animal({
+    fur: '#F0B75A', dark: '#C9822B', belly: '#FBE3B4', scarf: '#1E8449',
+    behind: `<g fill="#A95A22">${Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return `<circle cx="${(60 + Math.cos(a) * 33).toFixed(1)}" cy="${(57 + Math.sin(a) * 33).toFixed(1)}" r="12"/>`; }).join('')}<circle cx="60" cy="57" r="34"/></g>${[36, 84].map(x => `<circle cx="${x}" cy="33" r="8" fill="#F0B75A"/><circle cx="${x}" cy="34" r="4.4" fill="#C9822B"/>`).join('')}`,
+    muzzle: `<ellipse cx="60" cy="71" rx="17" ry="12" fill="#FBE3B4"/><path d="M54.5 62 h11 l-5.5 6z" fill="#7A3B20"/><g fill="#C9822B"><circle cx="48" cy="71" r="1.1"/><circle cx="46" cy="74" r="1.1"/><circle cx="72" cy="71" r="1.1"/><circle cx="74" cy="74" r="1.1"/></g>`,
+  }),
+  camel: () => animal({
+    fur: '#D8A868', dark: '#A97A40', belly: '#EBC891', scarf: '#8E2A6B',
+    behind: `${tilt(33, 35, 6, 12, -38, '#A97A40')}${tilt(87, 35, 6, 12, 38, '#A97A40')}${tilt(33.5, 35.5, 3, 7.5, -38, '#EBC891')}${tilt(86.5, 35.5, 3, 7.5, 38, '#EBC891')}`,
+    marks: `<path d="M44 34 Q44 17 53 24 Q60 11 67 24 Q76 17 76 34 Q60 27 44 34Z" fill="#8A5E2C"/>`,
+    muzzle: `<path d="M38 72 C38 60 48 60 60 60 C72 60 82 60 82 72 C82 84 72 91 60 91 C48 91 38 84 38 72Z" fill="#EBC891"/><path d="M51 67 q3 -3.4 5.4 .6 M69 67 q-3 -3.4 -5.4 .6" stroke="#8A5E2C" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M31.5 60 C42 64 42 80 40 84 M88.5 60 C78 64 78 80 80 84" stroke="#C0263C" stroke-width="3.6" fill="none" stroke-linecap="round"/><g fill="#F2B632"><circle cx="38.5" cy="66" r="3.4"/><circle cx="81.5" cy="66" r="3.4"/><path d="M36 69 l5 0 l1 9 l-7 0z M79 69 l5 0 l1 9 l-7 0z"/></g>`,
+    lids: '#C1914F',
+  }),
+  giraffe: () => animal({
+    fur: '#F4CB6C', dark: '#B9772F', belly: '#FBEBC2', scarf: '#C0392B',
+    behind: `<path d="M50 34 L47 20 M70 34 L73 20" stroke="#D9A544" stroke-width="5" stroke-linecap="round"/><circle cx="47" cy="19" r="5" fill="#7E4A1E"/><circle cx="73" cy="19" r="5" fill="#7E4A1E"/>${tilt(28, 43, 6, 12, -66, '#E0AF4C')}${tilt(92, 43, 6, 12, 66, '#E0AF4C')}${tilt(28, 43.4, 3, 7.5, -66, '#F4B9C8')}${tilt(92, 43.4, 3, 7.5, 66, '#F4B9C8')}`,
+    marks: `<g fill="#B9772F"><path d="M54 31 l9 -2 l5 6 l-6 6 l-8 -3z"/><path d="M36 41 l6 -3 l3 5 l-5 4z"/><path d="M84 41 l-6 -3 l-3 5 l5 4z"/><path d="M34 60 l5 0 l1 6 l-4 2z"/><path d="M86 60 l-5 0 l-1 6 l4 2z"/></g>`,
+    muzzle: `<ellipse cx="60" cy="74" rx="19" ry="12.5" fill="#FBEBC2"/><circle cx="54" cy="66.5" r="1.8" fill="#8A5A2E"/><circle cx="66" cy="66.5" r="1.8" fill="#8A5A2E"/>`,
+  }),
+  capybara: () => animal({
+    fur: '#A87449', dark: '#7E5231', belly: '#C4946A', scarf: '#D32F3A',
+    behind: `<path d="M31 54 C30 34 42 28 60 28 C78 28 90 34 89 54 L88 76 C86 86 76 90 60 90 C44 90 34 86 32 76Z" fill="#A87449"/>${tilt(35, 35, 5, 6.4, -30, '#7E5231')}${tilt(85, 35, 5, 6.4, 30, '#7E5231')}`,
+    marks: `<circle cx="60" cy="21.5" r="7.5" fill="#F39A2B"/><path d="M60 15 q4 -4.4 8 -2.4 q-2 4.6 -8 2.4z" fill="#4E9A3C"/><circle cx="57.6" cy="19.4" r="1.8" fill="#FFC873"/>`,
+    muzzle: `<path d="M37 72 C37 60 45 58.5 60 58.5 C75 58.5 83 60 83 72 L82 79 C81 87 73 89 60 89 C47 89 39 87 38 79Z" fill="#8A5A35"/><path d="M50 62.5 Q60 59 70 62.5 Q68 68.5 60 68.5 Q52 68.5 50 62.5Z" fill="#4A2E1A"/><ellipse cx="55.6" cy="64.4" rx="1.8" ry="1.3" fill="#24140a"/><ellipse cx="64.4" cy="64.4" rx="1.8" ry="1.3" fill="#24140a"/>`,
+    lids: '#8F5F39', lip: '#2c190d',
+  }),
+  peacock: () => animal({
+    fur: '#1C6FB8', dark: '#124E86', belly: '#2B8BD0', scarf: '#E8B53A',
+    behind: `${[-84, -56, -28, 0, 28, 56, 84].map(r => { const a = r * Math.PI / 180, at = (d) => [60 + Math.sin(a) * d, 64 - Math.cos(a) * d]; const [x, y] = at(32), [ex, ey] = at(39);
+      return `${tilt(x, y, 11.5, 17, r, '#2FA36B')}<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="6.6" fill="#E8B53A"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="#1FB3B8"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.4" fill="#1A3F8F"/>`; }).join('')}<ellipse cx="60" cy="58" rx="24" ry="25" fill="#1C6FB8"/>`,
+    marks: `<ellipse cx="49" cy="55" rx="9.5" ry="10" fill="#fff"/><ellipse cx="71" cy="55" rx="9.5" ry="10" fill="#fff"/>`,
+    beak: `<path d="M53 65 Q60 61 67 65 L60 79Z" fill="#F2A93B"/><path d="M55 67.5 Q60 70 65 67.5" stroke="#C47F1B" stroke-width="1.6" fill="none"/>`,
+    face: [23, 24],
+  }),
+  toucan: () => animal({
+    fur: '#23222B', dark: '#15141b', belly: '#FFF6DF', scarf: '#1E8449',
+    marks: `<path d="M34 64 C34 46 46 42 60 46 C74 42 86 46 86 64 C86 79 75 87 60 87 C45 87 34 79 34 64Z" fill="#FFF6DF"/><ellipse cx="49" cy="55" rx="9.5" ry="9.5" fill="#3FA7E0"/><ellipse cx="71" cy="55" rx="9.5" ry="9.5" fill="#3FA7E0"/>`,
+    beak: `<path d="M51 65 C64 57 88 58 98 70 C104 78 102 88 98 92 C95 84 86 81 74 81 C62 81 52 77 51 65Z" fill="#F7A62B"/><path d="M52 71 C64 74 84 71 101 80" stroke="#D9761A" stroke-width="2" fill="none"/><path d="M54 65 C66 59 82 60 92 67" stroke="#FFD98A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M96 68 C104 77 102 88 98 92 C95.500 85 92 83 88 81.500 C93 78 95 74 96 68Z" fill="#23222B"/>`,
+  }),
 };
+
+// Pictures people can choose for their profile. Ids are lower-case letters only (the database checks this),
+// and must never be renamed: friends' phones look them up.
+export const AVATARS = [
+  ['Animals', { aliya: 'Elephant', leopard: 'Snow leopard', camel: 'Camel', lion: 'Lion', giraffe: 'Giraffe', peacock: 'Peacock', capybara: 'Capybara', toucan: 'Toucan' }],
+  ['People', {
+    emma: 'Woman with long blond hair', leo: 'Man with glasses', ruby: 'Woman with curly red hair', sam: 'Bald man with a gray beard', mei: 'Woman with a black bob', kai: 'Boy in a backward cap',
+    john: 'Man in a sun hat', kumari: 'Woman with a flower', nimal: 'Man with a mustache', sofia: 'Woman with long brown hair', mateo: 'Man with a short beard',
+    dilnoza: 'Woman with braids', aziz: 'Man in a doppi cap', ona: 'Woman in a red headscarf', qiz: 'Girl in a purple cap', ogil: 'Boy in a doppi cap',
+    neema: 'Woman with a high bun', baraka: 'Man in a blue check shirt', fathima: 'Woman in a green headscarf', kavitha: 'Woman with jasmine in her hair', ravi: 'Man in a white shirt',
+    putha: 'Boy in yellow', duva: 'Girl with pigtails', doktor: 'Doctor', madre: 'Mother with a flower', amma: 'Mother with glasses',
+    thaththa: 'Father with glasses', abuela: 'Grandmother with white hair', abuelo: 'Grandfather in a flat cap', bobo: 'Grandfather with a white beard', nyanya: 'Grandmother in a red headwrap', babu: 'Grandfather in a gray cap',
+  }],
+];
+export const AVATAR_NAMES = Object.assign({}, ...AVATARS.map(([, set]) => set));
 
 export const CAST = {
   aliya: { name: 'Aliya', color: '#6E82A4' },
