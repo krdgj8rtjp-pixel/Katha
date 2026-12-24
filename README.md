@@ -70,6 +70,8 @@ and can sync your progress across devices through a free Supabase project.
 - **Sync**: email + password accounts. Progress merges safely between devices (each device's counters are kept separately, so nothing double-counts).
 - **Offline**: a service worker caches the app and audio once you've opened it.
 
+**My mistakes** (Practice tab) lists every word, sentence, word ending and reply missed in a lesson, review or practice session. Getting one right in two later sessions clears it. Misses in speaking checks and level tests are left out.
+
 ## Project layout
 
 ```

@@ -1230,3 +1230,12 @@ body:has(.modal-wrap) .upd { display: none; } /* the update card waits while a d
 .av-modal .modal-body { width: 100%; max-width: none; overflow-y: auto; overscroll-behavior: contain; max-height: 62vh; max-height: 62dvh; -webkit-overflow-scrolling: touch; }
 .av-sheet { text-align: left; } .av-sheet h3 { margin: 10px 2px 8px; font-size: 15px; color: var(--ink-2); }
 .av-sheet .av-pick { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); } .av-sheet .av-opt { min-height: 68px; }
+
+/* My mistakes */
+.miss-intro { color: var(--ink-2); margin: 4px 0 16px; }
+.miss-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-top: 2px solid var(--line); }
+.miss-row:first-child { border-top: 0; }
+.miss-main { min-width: 0; overflow-wrap: anywhere; } .miss-main .si { font-size: 18px; } .miss-main .ro { color: var(--muted); font-size: 13px; }
+.miss-en { color: var(--ink-2); font-size: 14px; } .miss-meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.miss-x { color: var(--muted); }
+.miss-clear { display: grid; justify-items: center; text-align: center; padding: 32px 12px; } .miss-clear p { color: var(--ink-2); margin: 6px auto 20px; max-width: 34ch; }

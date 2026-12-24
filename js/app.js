@@ -14,7 +14,7 @@ import { badge } from './badges.js';
 import { pic } from './pics.js';
 import { esc, plural, fmtDuration } from './util.js';
 import { strength } from './srs.js';
-import { buildLesson, buildUnitReview, buildPractice, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, caps, item, sent, nodeById } from './session.js';
+import { buildLesson, buildUnitReview, buildPractice, MISTAKES_PER_SESSION, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, caps, item, sent, nodeById } from './session.js';
 import { runSession } from './player.js';
 import { runStory } from './story.js';
 import { character, AVATARS, AVATAR_NAMES } from './characters.js';
@@ -57,6 +57,7 @@ function route() {
     case 'lesson': return startNode(arg);
     case 'letters-session': return startLetters(arg);
     case 'practice-session': return startPractice(arg || 'smart');
+    case 'mistakes': return renderMistakes();
     case 'shop': return renderShop();
     case 'jump': return startJump(+arg);
     case 'placement': return startPlacement();
@@ -314,12 +315,12 @@ function practiceTab() {
   const learned = S.learnedItemIds();
   const C = caps();
   const due = S.dueCount();
-  const mistakes = learned.filter(id => (state.srs[id].lapses || 0) > 0).length;
+  const mistakes = S.activeMisses().length;
   const enough = learned.length >= 3;
   const card = (href, icon, t, d, on = true) => `<a class="prac-card ${on ? '' : 'off'}" ${on ? `href="${href}"` : ''}><div class="pc-ic">${pic(icon, { size: 58, live: on })}</div><div><h3>${t}</h3><p>${d}</p></div></a>`;
   let html = `<div class="practice-tab"><div class="tab-hero"><h1>Practice</h1><p>Practice is free — no hearts lost — and it earns a heart back.</p></div>
     ${card('#/practice-session/smart', 'ui_practice', 'Personalized practice', enough ? (due ? `${plural(due, 'word')} ready for review` : 'Strengthen your weakest words') : 'Finish your first lesson to unlock', enough)}
-    ${card('#/practice-session/mistakes', 'ui_target', 'Mistakes', mistakes ? `${plural(mistakes, 'word')} you've missed before` : 'Nothing here yet — nice!', enough && mistakes > 0)}
+    ${card('#/mistakes', 'ui_target', 'My mistakes', mistakes ? `${plural(mistakes, 'thing')} to get right` : 'All clear. Nice!', enough && mistakes > 0)}
     ${C.listen ? card('#/practice-session/listening', 'ui_listen', 'Listening', 'Train your ear with audio only', enough) : ''}
     ${C.speak ? card('#/practice-session/speaking', 'ui_speak', 'Speaking', sync.canTranscribe() && state.profile.settings.speechCheck !== false ? 'Say sentences out loud — Katha checks them' : 'Say sentences out loud and compare with a native speaker', enough && S.pathNodes().some(n => n.type === 'lesson' && S.lessonDone(n.id))) : ''}
     <h3 class="sec-title">Words · ${learned.length}</h3>`;
@@ -866,6 +867,34 @@ document.addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------ shop & guide
+// ----- My mistakes
+const heard = (info) => info.kind === 'chat' ? sent(info.chat.b) : info.kind === 'sentence' ? sent(info.id) : info;
+function renderMistakes() {
+  currentTab = null;
+  const open = S.activeMisses();
+  const n = Math.min(open.length, MISTAKES_PER_SESSION);
+  const ready = S.learnedItemIds().length >= 3;
+  const row = ({ key, n: times, ok, info }) => `<div class="miss-row" data-key="${esc(key)}">
+    <button class="mini-play" data-play="${esc(heard(info).si)}" ${heard(info).voice ? `data-v="${esc(heard(info).voice)}"` : ''} aria-label="Play">${ICONS.speaker}</button>
+    <div class="miss-main"><div class="si" lang="${L()}">${esc(info.si)}</div>${hasRo() ? `<div class="ro">${esc(ro(info.si))}</div>` : ''}<div class="miss-en">${esc(info.en)}</div>
+      <div class="miss-meta">Missed ${times === 1 ? 'once' : times === 2 ? 'twice' : `${times} times`}${ok ? ' · one more right answer to clear' : ''}</div></div>
+    <button class="icon-btn miss-x" aria-label="Remove from the list">${ICONS.check}</button></div>`;
+  const groups = [['Words', 'word'], ['Sentences', 'sentence'], ['Word endings', 'ending'], ['Replies', 'chat']];
+  app.innerHTML = `<div class="page mistakes-page">
+    <div class="page-top"><a class="icon-btn" href="#/practice" aria-label="Back">${ICONS.close}</a><h1>My mistakes</h1><span></span></div>
+    ${open.length ? `<p class="miss-intro">Get something right in ${S.CLEAR_AFTER} later sessions and it leaves the list. Tap the check mark if you already know it.</p>
+      <a class="btn primary wide" href="${ready ? '#/practice-session/mistakes' : '#/learn'}">${ready ? `Practice ${n === open.length ? (n === 1 ? 'it' : `all ${n}`) : `${n} of ${open.length}`}` : 'Finish a lesson first'}</a>
+      ${groups.map(([t, k]) => { const g = open.filter(m => m.info.kind === k); return g.length ? `<h3 class="sec-title">${t} · ${g.length}</h3><div class="word-list">${g.map(row).join('')}</div>` : ''; }).join('')}`
+    : `<div class="miss-clear">${mascot('happy', 130)}<h2>All clear</h2><p>When you miss something in a lesson, it shows up here so you can practice it.</p><a class="btn primary" href="#/learn">Back to lessons</a></div>`}
+  </div>`;
+  app.querySelector('.mistakes-page').addEventListener('click', (e) => {
+    const x = e.target.closest('.miss-x'); if (!x) return;
+    S.clearMiss(x.closest('.miss-row').dataset.key);
+    sync.syncSoon();
+    const y = scrollY; renderMistakes(); scrollTo(0, y);
+  });
+}
+
 function renderShop() {
   currentTab = null;
   const g = S.gems();
@@ -1080,9 +1109,11 @@ function startLetters(groupId) {
 }
 function startPractice(mode) {
   const session = buildPractice(mode);
+  if (!session && mode === 'mistakes') return go('mistakes');
   if (!session) { toast('Finish a lesson first — then there\'s something to practice!'); return go('practice'); }
   const host = stage();
-  runSession(session, { host, onQuit: () => go('practice'), onComplete: (r) => finishSession(r, 'practice') });
+  const back = mode === 'mistakes' ? 'mistakes' : 'practice';
+  runSession(session, { host, onQuit: () => go(back), onComplete: (r) => finishSession(r, back) });
 }
 
 let justDone = null;
@@ -1102,7 +1133,11 @@ async function finishSession(r, back) {
   if (hr >= 21 || hr < 2) { const g = S.claim(`night:${S.today()}`); if (g) bonuses.push({ icon: ICONS.moon || ICONS.gem, cls: 'night', label: 'Night owl', val: `+${g} gems` }); }
 
   const unitDone = r.kind === 'review' && r.nodeId && !state.claims['unit:' + r.nodeId];
+  const openBefore = new Set(S.activeMisses().map(m => m.key));
   S.recordSession(r);
+  const openNow = new Set(S.activeMisses().map(m => m.key));
+  const fixed = [...openBefore].filter(k => !openNow.has(k)).length;
+  if (fixed) bonuses.push({ icon: ICONS.check, cls: 'fixed', label: fixed === 1 ? 'Mistake cleared' : 'Mistakes cleared', val: String(fixed) });
   if (r.kind === 'practice') { S.gainHeart(1); bonuses.push({ icon: ICONS.heart, cls: 'heart', label: 'Practice reward', val: '+1 heart' }); }
   if (unitDone) bonuses.push({ icon: ICONS.gem, cls: 'unit', label: 'Unit complete', val: `+${S.claimReward('unit:x')} gems` });
   const achs = S.checkAchievements();
