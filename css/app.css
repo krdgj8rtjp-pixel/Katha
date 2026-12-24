@@ -1223,3 +1223,4 @@ body:has(.node-pop) .nudge.float { display: none; }
 .reminder-box .rm-test { padding: 12px 0 2px; }
 .reminder-box .settings > p { margin: 0; }
 body:has(.modal-wrap) .upd { display: none; } /* the update card waits while a dialog is open */
+.modal-body:has(.auth-form) { width: 100%; align-self: stretch; } .modal .auth-form { width: 100%; }
