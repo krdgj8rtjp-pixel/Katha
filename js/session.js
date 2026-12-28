@@ -4,8 +4,8 @@ import { LEX, SENT, STORIES, UNITS, SPEAKERS, DEFAULT_VOICE, COURSE, ALL_LETTERS
 import { ro, tkey, isSi } from './lang.js';
 import { shuffle, sample, pick, uniq, siTokens, enTokens } from './util.js';
 import * as audio from './audio.js';
-import { state, learnedItemIds, weakestItems, activeMisses, pathNodes, lessonDone } from './store.js';
-import { recall } from './srs.js';
+import { state, learnedItemIds, weakestItems, activeMisses, pathNodes, lessonDone, typeAccuracy } from './store.js';
+import { recall, isStrong } from './srs.js';
 
 // ---------- data helpers
 export function item(id) { const x = LEX[id]; return { id, ...x, ro: x.ro || ro(x.si), voice: DEFAULT_VOICE }; }
@@ -224,12 +224,16 @@ function storyOrder(storyId) {
   return { type: 'order', title: STORIES[storyId].title, lines, tests: [] };
 }
 
-// Hands out exercises, always from the type used least so far.
+// Hands out exercises, mostly from the type used least so far, leaning toward the kinds you've been getting
+// wrong lately (up to about one extra turn's worth). Never the same type twice in a row if there's another.
+const WEAK_PULL = 1.5;
+const pull = (k) => { const a = typeAccuracy(k); return a == null ? 0 : WEAK_PULL * (1 - a); };
 function dealer() {
   const used = {};
   let last = '';
   return (makers) => {
-    const order = shuffle(Object.keys(makers)).sort((a, b) => (used[a] || 0) + (a === last ? 2 : 0) - (used[b] || 0) - (b === last ? 2 : 0));
+    const score = (k) => (used[k] || 0) + (k === last ? 2 : 0) - pull(k);
+    const order = shuffle(Object.keys(makers)).sort((a, b) => score(a) - score(b));
     for (const k of order) {
       const ex = makers[k]();
       if (ex) { used[k] = (used[k] || 0) + 1; last = k; return ex; }
@@ -237,10 +241,24 @@ function dealer() {
     return null;
   };
 }
-const wordChecks = (it, pool) => ({
-  ...(hasPic(picOf(it)) ? { select_si: () => selectSi(it, pool) } : {}),
-  select_en: () => selectEn(it, pool), listen_pic: () => listenPic(it, pool), spell: () => spell(it),
-});
+// A word you know well is checked by producing it (spelling, typing, or picking its picture by ear) rather
+// than by choosing it from a list; a newer or shaky word gets every kind of check.
+const wordChecks = (it, pool) => {
+  if (isStrong(state.srs[it.id])) {
+    const hard = { listen_pic: () => listenPic(it, pool), spell: () => spell(it), ...(siTokens(it.si).length <= 2 ? { type_si: () => typeSi(it) } : {}) };
+    if (spell(it) || siTokens(it.si).length <= 2) return hard; // listen_pic alone may not be possible (no audio)
+  }
+  return {
+    ...(hasPic(picOf(it)) ? { select_si: () => selectSi(it, pool) } : {}),
+    select_en: () => selectEn(it, pool), listen_pic: () => listenPic(it, pool), spell: () => spell(it),
+  };
+};
+// Older words to mix into a lesson: the ones you're most likely to be forgetting, with a little chance thrown in.
+function needy(ids, n) {
+  const now = Date.now();
+  const ranked = uniq(ids).map(id => ({ id, r: state.srs[id] ? recall(state.srs[id], now) : 0.5 })).sort((a, b) => a.r - b.r).map(x => x.id);
+  return sample(ranked.slice(0, Math.max(n, Math.ceil(n * 1.5))), n);
+}
 const understand = (s, sentPool, pool, focus) => ({
   tiles_en: () => tilesEn(s, sentPool), spot: () => spot(s, pool, focus), listen_fill: () => listenFill(s, pool, focus),
 });
@@ -273,7 +291,7 @@ function buildMixedLesson(node) {
     shuffle(chunk).forEach(it => out.push(deal(wordChecks(it, pool))));
   }
   // 2. A game with today's words and a few older ones.
-  const game = gameFor(nth, [...node.items, ...sample(earlier, 4)], pool);
+  const game = gameFor(nth, [...node.items, ...needy(earlier, 4)], pool);
   if (game) out.push(game);
 
   // 3. Sentences: understand each one, then build it, with replies, endings and speaking in between.
@@ -299,7 +317,7 @@ function buildMixedReview(node) {
   const pool = uniq([...ids, ...learnedItemIds()]);
   const known = uniq(lessonsUpTo(node.id).flatMap(n => n.sentences));
   const deal = dealer();
-  const out = sample(ids, 4).map(id => deal(wordChecks(item(id), pool)));
+  const out = needy(ids, 4).map(id => deal(wordChecks(item(id), pool)));
   out.push(gameFor(ui, sample(ids, 8), pool), gameFor(ui + 1, sample(ids, 8), pool));
   const story = unit.path.find(n => n.type === 'story');
   if (story) out.push(storyOrder(story.id));
@@ -352,7 +370,7 @@ export function buildLesson(node) {
   } else {
     items.forEach(it => out.push(pick([selectSi, selectEn])(it, pool)));
   }
-  const m = match([...node.items, ...sample(earlier.filter(id => !node.items.includes(id)), 3)]);
+  const m = match([...node.items, ...needy(earlier.filter(id => !node.items.includes(id)), 3)]);
   if (m) out.push(m);
 
   const mixed = [];

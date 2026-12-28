@@ -11,6 +11,10 @@ import { COURSE } from '../data/course.js';
 
 // English praise, plus a little in the language being learned.
 const PRAISE = ['Nice!', 'Great job!', 'Correct!', 'Excellent!', 'Well done!'];
+// Exercises where you produce the word yourself; a right answer here is stronger evidence (grade 3 in js/srs.js)
+// than picking it from choices (grade 2). A miss is grade 1 either way.
+const PRODUCE = new Set(['type_si', 'tiles_si', 'listen_tiles', 'spell']);
+const gradeOf = (type, ok) => (!ok ? 1 : PRODUCE.has(type) && ok !== 'typo' ? 3 : 2);
 const praiseNow = () => [...PRAISE, ...(COURSE.praise || [])];
 
 export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) {
@@ -21,7 +25,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
   const adaptive = session.adaptive || null;
   const queue = session.exercises.map((e, i) => ({ ...e, _k: i }));
   const retried = new Set();
-  const items = {}, letters = {}, missed = new Set(), hits = new Set();
+  const items = {}, letters = {}, missed = new Set(), hits = new Set(), types = {};
   let pos = 0, ctrl = null, phase = 'answer', mistakes = 0, combo = 0, maxCombo = 0, firstTry = 0, graded = 0, listen = 0, spoke = 0;
   const start = Date.now();
 
@@ -95,8 +99,10 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     const isGraded = !ctrl.ungraded;
     const firstAttempt = !retried.has(ex._k);
     // record item results (first attempt counts)
-    for (const id of ex.tests || []) if (!(id in items)) items[id] = !!res.ok;
-    for (const [id, v] of Object.entries(res.items || {})) if (!(id in items)) items[id] = v;
+    for (const id of ex.tests || []) if (!(id in items)) items[id] = gradeOf(ex.type, res.ok);
+    for (const [id, v] of Object.entries(res.items || {})) if (!(id in items)) items[id] = gradeOf(ex.type, v);
+    // How you do on each kind of exercise, so later lessons lean on the kinds you find hard (js/session.js).
+    if (firstAttempt && isGraded && !isTest && ex.type !== 'speak') { const t = types[ex.type] || (types[ex.type] = [0, 0]); t[0] += res.ok ? 1 : 0; t[1]++; }
     for (const [ch, v] of Object.entries(res.letters || {})) if (!(ch in letters)) letters[ch] = v;
     for (const ch of ex.testsLetters || []) if (!(ch in letters)) letters[ch] = !!res.ok;
 
@@ -235,7 +241,7 @@ export function runSession(session, { host, onQuit, onComplete, onNeedHearts }) 
     const perfect = mistakes === 0;
     const accuracy = graded ? Math.round((firstTry / graded) * 100) : 100;
     const bonus = perfect && session.kind !== 'letters' ? 5 : 0;
-    onComplete({ kind: session.kind, nodeId: session.nodeId, title: session.title, xp: session.xp + bonus, bonus, perfect, accuracy, maxCombo, ms: Date.now() - start, listen, spoke, items, letters, missed: [...missed], hits: [...hits],
+    onComplete({ kind: session.kind, nodeId: session.nodeId, title: session.title, xp: session.xp + bonus, bonus, perfect, accuracy, maxCombo, ms: Date.now() - start, listen, spoke, items, letters, types, missed: [...missed], hits: [...hits],
       ...(isTest ? { test: session.test, target: session.target, failed, mistakes, placed: adaptive?.result() } : {}) });
   }
 

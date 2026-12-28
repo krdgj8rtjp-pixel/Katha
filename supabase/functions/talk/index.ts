@@ -21,6 +21,8 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_MINE = 12; // learner turns in one conversation
 const MAX_TEXT = 300;
 const VOICES = ["uz-UZ-MadinaNeural", "uz-UZ-SardorNeural"];
+// A voice may carry a style after "@", as in the app's clips (tools/generate-audio.mjs): "older" is lower and slower.
+const STYLES: Record<string, string> = { older: '<prosody pitch="-14%" rate="-10%">' };
 
 type Scene = { who: string; where: string; goals: string[] };
 const SCENES: Record<string, Scene> = {
@@ -53,6 +55,66 @@ const SCENES: Record<string, Scene> = {
     who: "Dilnoza, a good friend",
     where: "Dilnoza and the learner are deciding when to have tea together this week.",
     goals: ["Say when you're free", "Agree on a time", "Agree on a place"],
+  },
+  family: {
+    who: "Dilnoza, a warm woman in her thirties who teaches at a school and loves her big family",
+    where: "Dilnoza's courtyard in Osh. She is showing the learner photos on her phone: her husband, her son and daughter, her older brother and her grandmother, who is eighty.",
+    goals: ["Say who is in your family", "Answer a question about children or age", "Ask about someone in her photos"],
+  },
+  day: {
+    who: "Aziz, a cheerful neighbour in his forties who works at the bazaar",
+    where: "A street in Osh in the morning. Aziz has just bumped into the learner and wants to chat about everyday life: what they are doing, eating, drinking and working on.",
+    goals: ["Say what you're doing now", "Say something you do every day", "Ask Aziz about his day or his work"],
+  },
+  weather: {
+    who: "Dilnoza, a friendly neighbour",
+    where: "A hot summer afternoon on a bench in Osh. Dilnoza chats about the weather, the days of the week and what time it is.",
+    goals: ["Say something about the weather", "Say what day or time it is", "Say what you do on Sunday"],
+  },
+  church: {
+    who: "Aziz, a warm member of a small Uzbek-speaking Protestant church in Osh",
+    where: "The church door before the Sunday service. Aziz welcomes the learner. Keep to simple, friendly church talk: greetings, the service, singing, the Bible and prayer. Don't preach or argue theology; follow the learner's lead.",
+    goals: ["Greet Aziz and say how you are", "Say something about your faith or church", "Offer to pray or give a blessing"],
+  },
+  guest: {
+    who: "Buvi, a friend's elderly grandmother, warm, a little formal and very hospitable",
+    where: "Buvi's home in Osh. The дастурхон is full of bread, sweets, fruit and tea, and she keeps pressing the learner to eat. Guests are shown to a seat and usually take their shoes off.",
+    goals: ["Say something kind about her home", "Ask where to sit or about your shoes", "Say thank you and that you're full"],
+  },
+  clothes: {
+    who: "Aziz, a lively clothes seller at the bazaar",
+    where: "A clothes stall at the bazaar in Andijan, with doppi caps, scarves, shirts and trousers in many colours and sizes. A doppi costs about 50,000 to 100,000 сўм, and he will take a little off if asked.",
+    goals: ["Ask about a colour or size", "Ask the price or for a discount", "Buy it, or say no thank you"],
+  },
+  lost: {
+    who: "Dilnoza, a helpful local woman",
+    where: "A busy street in Osh. The learner looks lost. The bazaar is close, straight ahead and then right; the bank is next to it and closes at lunchtime.",
+    goals: ["Say you're lost", "Ask the way to the bazaar or the bank", "Ask if it's far, or say thank you"],
+  },
+  feel: {
+    who: "Dilnoza, a caring friend",
+    where: "Dilnoza's home. She thinks the learner looks tired and asks how they are. She offers tea, water or food. For anything that sounds serious she says to see a doctor, and she never names a medicine.",
+    goals: ["Say how you feel", "Say what hurts, or that you're hungry or thirsty", "Say something kind to Dilnoza"],
+  },
+  work: {
+    who: "Dilnoza, a teacher in her thirties, seated next to the learner",
+    where: "A big, noisy wedding in Osh. Between the music and the food, Dilnoza chats about jobs, the workday, hobbies and the weekend. Her brother is a driver and her father is a farmer.",
+    goals: ["Say what work you do", "Say what you do in your free time", "Ask about her weekend or her family's jobs"],
+  },
+  birthday: {
+    who: "Aziz, delighted to be celebrating his birthday",
+    where: "Aziz's home in Osh on his birthday. Family and friends are arriving and the table is laid. He welcomes the learner, who has brought a small gift.",
+    goals: ["Wish him a happy birthday", "Give him your gift", "Say when your birthday is"],
+  },
+  yesterday: {
+    who: "Dilnoza, a curious friend",
+    where: "A Monday morning over tea in Osh. Dilnoza asks what the learner did at the weekend and tells them she went to the bazaar and her sister came to visit. Use the past tense.",
+    goals: ["Say two things you did", "Say where you went or who you saw", "Ask what she did"],
+  },
+  iftar: {
+    who: "Buvi, a kind elderly Muslim neighbour",
+    where: "Buvi's gate in Osh in the late afternoon during Ramadan. The learner is a Christian neighbour. She is warm and hospitable. Keep religion to hospitality, greetings and customs, and never debate or compare faiths. Iftar is at sunset, around eight o'clock.",
+    goals: ["Accept her invitation kindly", "Ask when to come, or say when you'll come", "Give a Ramadan greeting"],
   },
 };
 
@@ -95,13 +157,16 @@ const cors = {
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+// Supabase wants the same key twice: as a bearer token and as "apikey".
+const authHeaders = (bearer: string, key: string, extra: Record<string, string> = {}) =>
+  new Headers([["Authorization", bearer], ["apikey", key], ...Object.entries(extra)]);
 const clean = (s: unknown, max: number) =>
   typeof s === "string" ? s.replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
 async function reserve(uid: string, turns: number, chars: number): Promise<string> {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_talk`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${SERVICE}`, apikey: SERVICE, "Content-Type": "application/json" },
+    headers: authHeaders(`Bearer ${SERVICE}`, SERVICE, { "Content-Type": "application/json" }),
     body: JSON.stringify({ uid, add_turns: turns, add_chars: chars, day_turns: DAY_TURNS, month_turns: MONTH_TURNS, month_chars: MONTH_CHARS }),
   });
   if (!r.ok) throw new Error(`reserve_talk ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -178,16 +243,17 @@ ${mine === MAX_MINE ? "This is the last turn. " : ""}Give your next turn.`;
 }
 
 async function say(uid: string, body: Record<string, unknown>) {
-  const text = clean(body.text, 400), voice = String(body.voice ?? "");
+  const text = clean(body.text, 400);
+  const [voice, style = ""] = String(body.voice ?? "").split("@");
   if (!AZURE) return json(503, { error: "Missing Azure key." });
-  if (!text || !VOICES.includes(voice)) return json(400, { error: "Nothing to say." });
+  if (!text || !VOICES.includes(voice) || (style && !Object.hasOwn(STYLES, style))) return json(400, { error: "Nothing to say." });
   const allowed = await reserve(uid, 0, text.length);
   if (allowed !== "ok") return json(429, { error: LIMITS[allowed] ?? "Limit reached." });
   const xml = text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); // clean() already removed < and >
   const r = await fetch(`https://${REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST", signal: AbortSignal.timeout(20_000),
     headers: { "Ocp-Apim-Subscription-Key": AZURE, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "katha-talk" },
-    body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="uz-UZ"><voice name="${voice}">${xml}</voice></speak>`,
+    body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="uz-UZ"><voice name="${voice}">${style ? `${STYLES[style]}${xml}</prosody>` : xml}</voice></speak>`,
   });
   if (!r.ok) { console.error("azure tts", r.status, (await r.text()).slice(0, 200)); return json(502, { error: "No voice right now." }); }
   return new Response(r.body, { headers: { ...cors, "Content-Type": "audio/mpeg" } });
@@ -199,7 +265,7 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return json(401, { error: "Sign in to have a conversation." });
-    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: auth, apikey: req.headers.get("apikey") || ANON } });
+    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: authHeaders(auth, req.headers.get("apikey") || ANON) });
     const user = who.ok ? await who.json() : null;
     if (!user?.id) return json(401, { error: "Please sign in again." });
     const body = await req.json().catch(() => ({}));

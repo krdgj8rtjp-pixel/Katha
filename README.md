@@ -62,6 +62,12 @@ and can sync your progress across devices through a free Supabase project.
 - **Uzbek scenes**: every unit has its own animated picture (`js/uz-scenes.js`).
 - **Letters**: a script trainer covering vowels, consonants and vowel signs, with strength bars per letter.
 - **Practice**: spaced-repetition review of your weakest words, a mistakes review, listening practice, and a word list with strength meters.
+- **Review scheduling** (`js/srs.js`): the FSRS-5 model with its published default weights. Each word has a stability (days until
+  recall drops to 90%) and a difficulty. Picking a word from choices counts as weaker evidence than producing it (typing, building,
+  spelling), and a brand-new word starts short however you did. Cards saved by older versions carry on where they were.
+- **Adaptive lessons** (`js/session.js`): words you know well are checked by spelling, typing or picking their picture by ear
+  instead of from a list; older words mixed into lessons and reviews are the ones you're most likely forgetting; and the
+  exercise dealer leans toward the kinds of exercise you've been getting wrong lately (`state.types`, kept per course).
 - **Motivation**: XP, daily goal, streaks (with streak freezes and milestone gifts), hearts, gems, daily quests and a daily chest,
   achievements, a shop. Bonuses: +XP for a flawless lesson and for answers in a row, a 15-minute 2× XP boost (daily chest or shop),
   early-bird and night-owl gems.
@@ -167,8 +173,11 @@ A lesson done offline isn't known to the server until Katha syncs, so a reminder
 
 ## Conversations (Claude via Supabase)
 
-Practice → **Conversations** (Uzbek for now). Claude plays a character; the learner types or speaks. Scenes are in `data/uz-talk.js` (what the
-learner sees) and `supabase/functions/talk/index.ts` (what Claude is told); keep ids and goals in step. To set up:
+Practice → **Conversations** (Uzbek for now), and on the learning path: each unit with a conversation shows it just before the
+unit review. Conversations need an account and a connection, so on the path they can always be skipped, and they never block
+units finished earlier or unlocked by a test. Claude plays a character; the learner types or speaks. Scenes are in `data/uz-talk.js` (what the
+learner sees) and `supabase/functions/talk/index.ts` (what Claude is told); keep ids and goals in step (`npm run check` compares
+them). **Deploy the talk helper before shipping new scenes**: until it knows a scene, that conversation answers "isn't switched on yet". To set up:
 
 1. Run `supabase/talk.sql` in the SQL Editor.
 2. Deploy `supabase/functions/talk` as `talk` with **Verify JWT turned off** (it checks sign-in itself).
