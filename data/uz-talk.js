@@ -21,4 +21,6 @@ export const TALKS = [
   { id: 'birthday', title: "Aziz's birthday", blurb: "It's Aziz's birthday, and you've brought a little gift.", sp: 'aziz', unit: 'uzu18', open: 'uzs_keling_keling', goals: ['Wish him a happy birthday', 'Give him your gift', 'Say when your birthday is'] },
   { id: 'yesterday', title: 'What did you do?', blurb: 'Dilnoza wants to hear about your weekend.', sp: 'dilnoza', unit: 'uzu19', open: 'uzs_kecha_nima_qildingiz', goals: ['Say two things you did', 'Say where you went or who you saw', 'Ask what she did'] },
   { id: 'iftar', title: 'An iftar invitation', blurb: "It's Ramadan. Your neighbour's grandmother invites you to break the fast.", sp: 'buvi', unit: 'uzu11', open: 'uzs_iftorlikka_keling', goals: ['Accept her invitation kindly', "Ask when to come, or say when you'll come", 'Give a Ramadan greeting'] },
+  // A2 units (data/uz-a2.js). Same rules; the talk helper marks these scenes level A2.
+  { id: 'home', title: 'A room to rent', blurb: "Buvi has a free room in her courtyard. Find out if it's right for you.", sp: 'buvi', unit: 'uza1', open: 'uas_xona_bosh', goals: ["Say what you're looking for", 'Ask about the rent or the room', 'Ask about a house rule, or agree to rent it'] },
 ];

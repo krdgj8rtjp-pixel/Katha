@@ -30,6 +30,54 @@ for (const C of Object.values(COURSES)) {
       if (t.length !== l.g.length) err(tag + `${id}#${i}: ${t.length} words but ${l.g.length} glosses — ${l.si}`);
     });
   }
+  // Playable stories (js/story.js runPlay): every node is reachable, every turn leads somewhere real, every reachable
+  // node can still reach an ending (no dead ends), there are at least two endings, and every line has a voice.
+  const playTexts = [];
+  for (const [id, st] of Object.entries(STORIES)) {
+    const P = st.play; if (!P) continue;
+    const at = tag + `${id} (playable): `;
+    const N = P.nodes || {};
+    const line = (where, x, sp) => {
+      if (!x?.si || !Array.isArray(x.g)) return err(at + `${where}: missing text or glosses`);
+      if (tokens(x.si).length !== x.g.length) err(at + `${where}: ${tokens(x.si).length} words but ${x.g.length} glosses — ${x.si}`);
+      if (sp && !SPEAKERS[sp]?.voice) err(at + `${where}: no voice for speaker ${sp}`);
+      playTexts.push([`${id}/${where}`, x.si]);
+    };
+    if (!SPEAKERS[P.you]) err(at + `unknown player character ${P.you}`);
+    if (!N[P.start]) err(at + `no start node ${P.start}`);
+    line('huh', P.huh);
+    const ends = new Set(), next = {};
+    for (const [k, n] of Object.entries(N)) {
+      const kinds = ['say', 'build', 'go', 'end'].filter(f => n[f] != null);
+      if (kinds.length !== 1) err(at + `node ${k} needs exactly one of say / build / go / end (has ${kinds.join(', ') || 'none'})`);
+      if (!n.lines?.length) err(at + `node ${k} has no lines`);
+      (n.lines || []).forEach((x, i) => { line(`${k}#${i}`, x, x.sp); if (x.sp === P.you) err(at + `${k}#${i}: the player's lines belong in say/build`); });
+      const to = [];
+      if (n.go) to.push(n.go);
+      if (n.end) { ends.add(n.end); if (!P.endings?.[n.end]) err(at + `node ${k}: no ending called ${n.end}`); }
+      if (n.say) {
+        if (!n.wrong?.length) err(at + `node ${k}: a choice needs at least one reply that doesn't fit`);
+        n.say.forEach((r, i) => { line(`${k}/say${i}`, r, P.you); to.push(r.go); });
+        (n.wrong || []).forEach((r, i) => { line(`${k}/wrong${i}`, r); if (n.say.some(v => v.si === r.si)) err(at + `node ${k}: "${r.si}" is both right and wrong`); });
+      }
+      if (n.build) { line(`${k}/build`, n.build, P.you); to.push(n.build.go); for (const t of n.extra || []) playTexts.push([`${id}/${k}/extra`, t]); }
+      for (const t of to) if (!N[t]) err(at + `node ${k} leads to missing node ${t}`);
+      next[k] = to.filter(t => N[t]);
+    }
+    const reach = new Set(), stack = [P.start];
+    while (stack.length) { const k = stack.pop(); if (reach.has(k) || !N[k]) continue; reach.add(k); stack.push(...next[k]); }
+    for (const k of Object.keys(N)) if (!reach.has(k)) err(at + `node ${k} can never be reached`);
+    // Walk backwards from the endings: whatever can't get there is a dead end (or a loop with no way out).
+    const canEnd = new Set(Object.keys(N).filter(k => N[k].end));
+    for (let grew = true; grew;) { grew = false; for (const k of Object.keys(N)) if (!canEnd.has(k) && next[k].some(t => canEnd.has(t))) { canEnd.add(k); grew = true; } }
+    for (const k of reach) if (!canEnd.has(k)) err(at + `node ${k} can't reach an ending`);
+    const reachedEnds = new Set([...reach].filter(k => N[k].end).map(k => N[k].end));
+    if (reachedEnds.size < 2) err(at + `needs at least two endings you can reach (has ${reachedEnds.size})`);
+    for (const e of Object.keys(P.endings || {})) if (!ends.has(e)) err(at + `ending ${e} is never used`);
+  }
+  // Levels: units carry an optional level ('A1' if missing), in order, with no level split in two.
+  const lv = UNITS.map(u => u.level || 'A1');
+  lv.forEach((x, i) => { if (i && x !== lv[i - 1] && lv.indexOf(x) !== i) err(tag + `${UNITS[i].id}: level ${x} is split around other units`); });
   const seenItems = new Set();
   for (const u of UNITS) {
     for (const n of u.path) {
@@ -46,7 +94,7 @@ for (const C of Object.values(COURSES)) {
   // Cyrillic courses: every letter must be one the converter knows, so the Latin line and the voices are right.
   if (C.script === 'cyrillic') {
     const texts = [...Object.entries(LEX).map(([id, x]) => [id, x.si]), ...Object.entries(SENT).map(([id, x]) => [id, x.si]),
-      ...Object.entries(STORIES).flatMap(([id, st]) => st.lines.filter(l => !l.q).map((l, i) => [`${id}#${i}`, l.si]))];
+      ...Object.entries(STORIES).flatMap(([id, st]) => st.lines.filter(l => !l.q).map((l, i) => [`${id}#${i}`, l.si])), ...playTexts];
     for (const [id, t] of texts) {
       if (/[A-Za-z]/.test(t)) err(tag + `${id}: Latin letters mixed into Cyrillic text "${t}"`);
       const left = uzLatin(t).match(/[\u0400-\u04FF]/g);
@@ -99,6 +147,7 @@ for (const C of Object.values(COURSES)) {
   }
   const words = Object.keys(LEX).length, sents = Object.keys(SENT).length;
   console.log(`${C.name}: ${words} words/chunks, ${sents} sentences, ${Object.keys(STORIES).length} stories${C.ALL_LETTERS ? `, ${C.ALL_LETTERS.length} letters` : ''}`);
+  if (UNITS.some(u => u.level)) console.log(`${C.name} levels: ${[...new Set(lv)].map(x => `${x} ${lv.filter(y => y === x).length} units`).join(', ')}; ${Object.values(STORIES).filter(st => st.play).length} playable stories`);
 }
 for (const l of ALL_LETTERS) {
   const r = romanize(l.ch);

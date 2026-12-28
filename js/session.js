@@ -511,10 +511,19 @@ function testQuestion(ui, used, want) {
   const f = pick(kinds);
   return { ...(f === typeSi ? typeSi(it) : f(it, all.items)), unit: ui };
 }
-export const JUMP_QUESTIONS = 12, JUMP_LIVES = 3;
+export const JUMP_QUESTIONS = 12, JUMP_LIVES = 3, LEVEL_QUESTIONS = 16;
+// The first unit of a new level (e.g. A2) is a level test: questions spread evenly over the whole level before it.
+const startsLevel = (ui) => ui > 0 && (UNITS[ui].level || 'A1') !== (UNITS[ui - 1].level || 'A1');
+export const jumpQuestions = (target) => (startsLevel(target) ? LEVEL_QUESTIONS : JUMP_QUESTIONS);
 // A test on everything before unit `target`: half from the unit just before it, half from earlier ones.
 export function buildJumpTest(target) {
   const used = new Set(), last = target - 1;
+  if (startsLevel(target)) {
+    const lv = UNITS[last].level || 'A1', ix = UNITS.map((u, i) => ((u.level || 'A1') === lv && i < target ? i : -1)).filter(i => i >= 0);
+    const plan = shuffle(Array.from({ length: LEVEL_QUESTIONS }, (_, i) => ix[Math.floor(i * ix.length / LEVEL_QUESTIONS)]));
+    const out = plan.map((ui, i) => testQuestion(ui, used, i % 3 === 2 ? 'item' : 'sentence'));
+    return { kind: 'test', test: 'jump', target, nodeId: null, title: `Test into ${UNITS[target].level}`, exercises: spread(out), teach: [], xp: 25, lives: JUMP_LIVES };
+  }
   const plan = Array.from({ length: JUMP_QUESTIONS }, (_, i) => (i < JUMP_QUESTIONS / 2 || last === 0 ? last : Math.floor(Math.random() * last)));
   const out = plan.map((ui, i) => testQuestion(ui, used, i % 3 === 2 ? 'item' : 'sentence'));
   return { kind: 'test', test: 'jump', target, nodeId: null, title: `Jump to Unit ${target + 1}`, exercises: spread(shuffle(out)), teach: [], xp: 20, lives: JUMP_LIVES };

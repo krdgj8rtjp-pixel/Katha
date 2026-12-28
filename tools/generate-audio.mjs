@@ -30,6 +30,18 @@ for (const C of Object.values(COURSES)) {
     add(l.si, SPEAKERS[l.sp].voice);
     siTokens(l.si).forEach(t => add(t, DEFAULT_VOICE));
   }
+  // Playable stories: every line in every branch, your replies in your character's voice, and "didn't understand"
+  // in each other character's voice. Replies that don't fit are only shown, never played, so they get no clip.
+  for (const st of Object.values(STORIES)) {
+    const P = st.play; if (!P) continue;
+    const voiceOf = (sp) => SPEAKERS[sp].voice;
+    const others = new Set();
+    for (const n of Object.values(P.nodes)) {
+      for (const l of n.lines || []) { add(l.si, voiceOf(l.sp)); siTokens(l.si).forEach(t => add(t, DEFAULT_VOICE)); if (l.sp !== P.you) others.add(l.sp); }
+      for (const r of [...(n.say || []), ...(n.build ? [n.build] : [])]) { add(r.si, voiceOf(P.you)); siTokens(r.si).forEach(t => add(t, DEFAULT_VOICE)); }
+    }
+    for (const sp of others) add(P.huh.si, voiceOf(sp));
+  }
   for (const l of ALL_LETTERS) add(l.ch, DEFAULT_VOICE);
 }
 

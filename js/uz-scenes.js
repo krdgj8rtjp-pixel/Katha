@@ -77,6 +77,15 @@ export const UZ_SCENES = {
   uzu11: { who: 'john', x: 24, sky: DUSK, night: true, art: () => `${P.moon(316, 34, 12, false)}${P.stars([[40, 18], [110, 32], [170, 14], [250, 22], [340, 70]])}${lay(1, hills(124, '#6B6A88', '#5B5C7C'))}${lay(3, P.mosque(230, 166, 1.08))}${lay(2, `${P.poplar(18, 164, 1.05)}${P.poplar(350, 164, 1)}`)}${floor(164, '#B99E7C', '#9A8060')}${P.bird(150, 60, 1, .4)}${P.bird(176, 48, .8, 1.6)}` },
 };
 
+// A2 units reuse A1 pictures, with the character who matters in that unit's part of the story.
+const A2_LOOK = {
+  uza1: ['uzu12', 'grandma'], uza2: ['uzu17', 'nimal'], uza3: ['uzu15', 'grandma'], uza4: ['uzu3', 'grandma'],
+  uza5: ['uzu10', 'kumari'], uza6: ['uzu7', 'kumari'], uza7: ['uzu6', 'john'], uza8: ['uzu13', 'john'],
+  uza9: ['uzu8', 'kumari'], uza10: ['uzu5', 'nimal'], uza11: ['uzu18', 'nimal'], uza12: ['uzu1', 'grandma'],
+  uza13: ['uzu19', 'john'], uza14: ['uzu9', 'john'], uza15: ['uzu2', 'kumari'], uza16: ['uzu16', 'nimal'],
+};
+for (const [id, [from, who]] of Object.entries(A2_LOOK)) if (UZ_SCENES[from]) UZ_SCENES[id] = { ...UZ_SCENES[from], who };
+
 let n = 0;
 // The framed picture. The character stands at x% across, on the ground.
 export function uzScene(unitId, char, cls = '') {
