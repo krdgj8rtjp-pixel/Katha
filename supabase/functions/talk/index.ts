@@ -149,6 +149,31 @@ const SCENES: Record<string, Scene> = {
     goals: ["Say what hurts and since when", "Answer a question about fever or cough", "Understand her advice and thank her"],
     level: "A2",
   },
+
+  why: {
+    who: "Dilnoza, a teacher, asking questions for her pupils",
+    where: "Dilnoza's classroom at a school in Osh. The pupils want to know why the learner came to Osh, what they do, and whether Uzbek is hard. Ask нега? and encourage answers with чунки, шунинг учун and -иш учун.",
+    goals: ["Say why you came", "Say what you do or teach", "Give a reason with чунки"],
+    level: "A2",
+  },
+  trip: {
+    who: "Dilnoza, a friend who is going to Andijan with the learner tomorrow",
+    where: "Osh, the evening before a day trip by shared taxi to Andijan in Uzbekistan. The border is in between and can have a queue. They plan when to leave, what to bring (passport!), and what to do first and then: the bazaar, tea, and buying a chopon for Aziz's wedding. No prices in this scene. Use -дан олдин, -гандан кейин, аввал and кейин.",
+    goals: ["Ask when you leave or how long it takes", "Say what you will take with you", "Say what you will do first, and then"],
+    level: "A2",
+  },
+  gift: {
+    who: "Dilnoza, a friend shopping with the learner",
+    where: "The bazaar in Andijan, Uzbekistan. Prices are in Uzbek сўм: a chopon costs 400,000 to 600,000 сўм, a doppi 80,000 to 150,000 сўм, a tea set about 200,000 сўм. They are choosing a wedding gift for Aziz. Dilnoza compares things and asks the learner's opinion. Use -роқ, -дан and энг.",
+    goals: ["Compare two things (-роқ)", "Ask or say a price in сўм", "Choose one and say why"],
+    level: "A2",
+  },
+  ifs: {
+    who: "Aziz, the learner's friend, a few days before his wedding",
+    where: "Osh, a few days before Aziz's wedding on Saturday. If it rains, the wedding moves into the wedding hall; if not, it's in the family courtyard. He is working out who does what and asks the learner to help. Use -са (if) and ёки (or).",
+    goals: ["Say what will happen if it rains, or if it doesn't", "Offer to help, with an \"if\"", "Choose between two options (ёки)"],
+    level: "A2",
+  },
 };
 
 const SYSTEM = `You play a character in a language-learning app, so an adult beginner (CEFR A1, or A2 when the scene says so) can practice everyday Uzbek.
