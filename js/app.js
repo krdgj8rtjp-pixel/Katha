@@ -229,7 +229,7 @@ function levelHead(ui, curUnit) {
 }
 function nodeTitle(n) {
   if (n.type === 'chest') return 'Treasure chest';
-  if (n.type === 'story') return 'Story: ' + STORIES[n.id].title;
+  if (n.type === 'story') return (STORIES[n.id].play ? 'Play: ' : 'Story: ') + STORIES[n.id].title;
   if (n.type === 'review') return `Unit ${n.unitIndex + 1} review`;
   if (n.type === 'talk') return 'Conversation: ' + n.talk.title;
   return n.title;

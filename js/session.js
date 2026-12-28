@@ -155,14 +155,15 @@ function listenPic(it, pool) {
   if (others.length < 3) return null;
   return { type: 'listen_pic', item: it, options: shuffle([it, ...others]), tests: [it.id], listen: true };
 }
-// Spell a word from letter tiles.
-function spell(it) {
-  const word = siTokens(it.si)[0] || '';
-  const letters = Array.from(word);
-  if (!isOne(it) || letters.length < 3 || letters.length > 9 || !letters.every(c => /\p{L}/u.test(c))) return null;
-  const mine = new Set(letters.map(c => c.toLowerCase()));
-  const abc = uniq(Object.values(LEX).flatMap(x => Array.from(x.si.toLowerCase()).filter(c => /\p{L}/u.test(c)))).filter(c => !mine.has(c));
-  return { type: 'spell', item: it, word, tiles: shuffle([...letters, ...sample(abc, letters.length > 6 ? 1 : 2)]), tests: [it.id] };
+// Use a word you know: build a short sentence you've met that contains it, from word tiles. This replaced
+// spelling a word one letter at a time, which learners found frustrating.
+function useIt(it, pool) {
+  const known = knownSentences();
+  const near = known.filter(sid => { const n = siTokens(SENT[sid].si).length; return n >= 2 && n <= 6 && itemsInSentence(sid).includes(it.id); });
+  const sid = pick(near);
+  if (!sid) return null;
+  const ex = tilesSi(sent(sid), known, pool);
+  return { ...ex, tests: uniq([it.id, ...ex.tests]) };
 }
 const cased = (w, like) => (like[0] !== like[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w);
 // A sentence with one word swapped for another: tap the wrong one.
@@ -241,16 +242,17 @@ function dealer() {
     return null;
   };
 }
-// A word you know well is checked by producing it (spelling, typing, or picking its picture by ear) rather
-// than by choosing it from a list; a newer or shaky word gets every kind of check.
+// A word you know well is checked by producing it (building a sentence with it, typing it, or picking its
+// picture by ear) rather than by choosing it from a list; a newer or shaky word gets every kind of check.
 const wordChecks = (it, pool) => {
+  const use = useIt(it, pool);
   if (isStrong(state.srs[it.id])) {
-    const hard = { listen_pic: () => listenPic(it, pool), spell: () => spell(it), ...(siTokens(it.si).length <= 2 ? { type_si: () => typeSi(it) } : {}) };
-    if (spell(it) || siTokens(it.si).length <= 2) return hard; // listen_pic alone may not be possible (no audio)
+    const hard = { listen_pic: () => listenPic(it, pool), use: () => use, ...(siTokens(it.si).length <= 2 ? { type_si: () => typeSi(it) } : {}) };
+    if (use || siTokens(it.si).length <= 2) return hard; // listen_pic alone may not be possible (no audio)
   }
   return {
     ...(hasPic(picOf(it)) ? { select_si: () => selectSi(it, pool) } : {}),
-    select_en: () => selectEn(it, pool), listen_pic: () => listenPic(it, pool), spell: () => spell(it),
+    select_en: () => selectEn(it, pool), listen_pic: () => listenPic(it, pool), use: () => use,
   };
 };
 // Older words to mix into a lesson: the ones you're most likely to be forgetting, with a little chance thrown in.

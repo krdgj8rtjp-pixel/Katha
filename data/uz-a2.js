@@ -3,7 +3,8 @@
 //
 // One plot runs through every A2 unit: John has come back to Osh for a year to teach English at Dilnoza's school,
 // and his friend Aziz is getting married in the autumn. Buvi is Aziz's grandmother. The first unit's story is
-// playable (js/story.js runPlay); the others are listen-and-answer, like A1.
+// Every unit has a listen-and-answer story (st_uza*, like A1) and a playable one (js/story.js runPlay): Unit 20's is
+// st_uza1, the others pl_uza*. Rick tried the first and asked for the rest (12/28).
 //
 // Prices: every priced scene names its city and currency (Osh rents in US dollars, Andijan bazaar in сўм).
 
@@ -740,6 +741,11 @@ export const SENT = {
 
 const huh = { si: 'Тушунмадим.', g: ["I didn't understand"], en: "Sorry, I didn't understand." };
 
+// Story lines that reuse a course sentence (text, glosses and English come from SENT; a typo throws at load).
+const fromSent = (id) => { const x = SENT['uas_' + id]; if (!x) throw new Error('A2 story uses a missing sentence: ' + id); return x; };
+const L = (sp, id) => { const x = fromSent(id); return { sp, si: x.si, g: x.g, en: x.en }; };
+const R = (id, go) => { const x = fromSent(id); return { si: x.si, g: x.g, en: x.en, ...(go ? { go } : {}) }; };
+
 export const STORIES = {
   st_uza1: playStory({
     title: 'A Place in Osh', scene: 'st_uzhovli',
@@ -1112,6 +1118,517 @@ export const STORIES = {
       q("Who will be happy that John is staying?", ["Dilnoza's pupils", 'The border guards', "Aziz's uncle"]),
     ],
   },
+  // ---- Playable stories for Units 21–35, alongside each unit's listen-and-answer story. Most lines are the unit's
+  // own course sentences (L/R pull them from SENT, so text, glosses and checks stay in one place).
+  st_uza1b: {
+    title: 'Looking for a Flat', scene: 'st_uzu4',
+    blurb: 'John needs somewhere to live in Osh. Aziz has an idea.',
+    lines: [
+      l('aziz', 'Жон, қаерда яшайсиз?', 'John|where|do you live?', 'John, where are you living?'),
+      L('john', 'kvartira_izlayapman'),
+      l('aziz', 'Ўшда квартира кўп, лекин қиммат.', 'in Osh|flat|many|but|expensive', "There are lots of flats in Osh, but they're expensive."),
+      q('What is John looking for?', ['A flat', 'A job', 'A car']),
+      L('john', 'oyiga_qancha'),
+      L('aziz', 'oyiga_ikki_yuz'),
+      L('john', 'qoshnilar_yaxshimi'),
+      l('aziz', 'Жуда яхши! Менинг бувим ҳам шу ерда яшайди.', 'very|good|my|my grandmother|also|this|place|lives', 'Very nice! My grandmother lives here too.'),
+      q('Who lives nearby?', ["Aziz's grandmother", 'Dilnoza', 'Nobody']),
+      l('aziz', 'Эртага бувимникига борамиз. Хонаси бўш.', "tomorrow|to my granny's|we'll go|her room|free", "Tomorrow we'll go to my granny's. She has a free room."),
+      l('john', 'Зўр! Раҳмат, Азиз.', 'great|thanks|Aziz', 'Great! Thanks, Aziz.'),
+      q('What will they do tomorrow?', ["Visit Aziz's grandmother", 'Go to Andijan', 'Go to church']),
+    ],
+  },
+  pl_uza2: playStory({
+    title: 'A Bad Line', scene: 'st_uzu4',
+    blurb: "Aziz is phoning with news, but the line keeps breaking up. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        text: { title: 'The address is coming', en: "Aziz will send you the address. You're going to his wedding in Osh this autumn." },
+        heard: { title: 'Heard it twice', en: "You made Aziz say it again: he's marrying Malika, and you're invited." },
+      },
+      nodes: {
+        a: {
+          lines: [l('aziz', 'Алло, Жон! Мен Азиз.', 'hello|John|I (am)|Aziz', "Hello, John! It's Aziz."), L('aziz', 'katta_yangilik')],
+          ask: 'The line is bad. What do you say?',
+          say: [R('ovozingiz_eshitilmayapti', 'b1'), R('allo_eshitaman', 'b2')],
+          wrong: [R('kilosi_on_ikki_ming'), R('suza_olmayman')],
+        },
+        b1: { lines: [l('aziz', 'Ҳозир-чи? Эшитяпсизми?', 'and now?|can you hear?', 'How about now? Can you hear me?')], go: 'c' },
+        b2: { lines: [l('aziz', 'Яхши! Тингланг.', 'good|listen', 'Good! Listen.')], go: 'c' },
+        c: {
+          lines: [L('aziz', 'men_uylanyapman'), l('aziz', 'Тўйга кела оласизми?', 'to the wedding|come|can you?', 'Can you come to the wedding?')],
+          ask: 'Build your answer',
+          build: say('Ҳа, албатта кела оламан!', 'yes|of course|come|I can', 'Yes, of course I can come!', 'd'),
+          extra: ['олмайман', 'бугун'],
+        },
+        d: {
+          lines: [l('aziz', 'Раҳмат! Тўй кузда, Ўшда.', 'thanks|wedding|in autumn|in Osh', "Thank you! The wedding's in the autumn, in Osh.")],
+          say: [R('manzilni_yozib', 'e1'), R('yana_aytib_bering', 'e2')],
+          wrong: [R('bu_ipakmi'), R('isitmam_bor')],
+        },
+        e1: { lines: [l('aziz', 'Майли, манзилни ёзиб юбораман.', "okay|the address|writing|I'll send", "Okay, I'll text you the address."), l('aziz', 'Кўришгунча!', 'see you', 'See you!')], end: 'text' },
+        e2: { lines: [l('aziz', 'Мен уйланяпман! Келиннинг исми Малика.', "I|I'm getting married|the bride's|name|Malika", "I'm getting married! The bride's name is Malika.")], end: 'heard' },
+      },
+    },
+  }),
+  pl_uza3: playStory({
+    title: 'Sumalak with Buvi', scene: 'st_uzhovli',
+    blurb: "Buvi has questions, stories, and something for you to try. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        again: { title: 'A second bowl', en: 'You loved the sumalak, so Buvi gave you a second bowl.' },
+        first: { title: 'A first taste', en: "You tried sumalak for the first time, in Buvi's courtyard." },
+      },
+      nodes: {
+        a: {
+          lines: [L('buvi', 'ozbek_toyini_korganmisiz')],
+          say: [say('Йўқ, ҳали кўрмаганман.', "no|yet|I haven't seen", "No, I haven't seen one yet.", 'b1'), say('Ҳа, бир марта кўрганман.', "yes|one|time|I've seen", "Yes, I've seen one once.", 'b2')],
+          wrong: [R('suza_olmayman'), R('chegarada_navbat')],
+        },
+        b1: { lines: [l('buvi', 'Унда Азизнинг тўйини кўрасиз!', "then|Aziz's|wedding (it)|you'll see", "Then you'll see Aziz's wedding!")], go: 'c' },
+        b2: { lines: [l('buvi', 'Азизнинг тўйи ундан ҳам катта бўлади.', "Aziz's|wedding|than that|even|big|will be", "Aziz's wedding will be even bigger.")], go: 'c' },
+        c: {
+          lines: [L('buvi', 'ellik_yil_oldin'), L('buvi', 'erim_bilan_andijonda')],
+          say: [R('hech_qachon_andijonga', 'd1'), R('juda_qiziq', 'd2')],
+          wrong: [R('kilosi_on_ikki_ming'), R('mana_retsept')],
+        },
+        d1: { lines: [l('buvi', 'Ҳали бормаганмисиз? Албатта боринг!', "yet|haven't you been?|of course|go", "You haven't been yet? You must go!")], go: 'e' },
+        d2: { lines: [L('buvi', 'hali_ham_eslayman')], go: 'e' },
+        e: {
+          lines: [L('buvi', 'mana_tatib_koring'), l('buvi', 'Бу сумалак. Еганмисиз?', 'this|sumalak|have you eaten?', 'This is sumalak. Have you had it before?')],
+          say: [R('ha_yeganman', 'yum'), say('Йўқ, ҳали емаганман.', "no|yet|I haven't eaten", "No, I've never had it.", 'new')],
+          wrong: [R('bugun_bolmaydi'), R('pasportingizni_oling')],
+        },
+        yum: { lines: [l('buvi', 'Баракалла! Яна олинг.', 'well done|again|take', 'Good for you! Have some more.')], end: 'again' },
+        new: { lines: [l('buvi', 'Унда биринчи марта татиб кўринг!', 'then|first|time|tasting|see', 'Then try it for the first time!'), l('buvi', 'Хўш? Мазалими?', 'so|is it tasty?', 'Well? Is it good?')], end: 'first' },
+      },
+    },
+  }),
+  pl_uza4: playStory({
+    title: 'What Can You Do?', scene: 'st_uzhome',
+    blurb: "Dilnoza is planning the wedding fun, and wants to know what you can do. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 3,
+      endings: {
+        music: { title: 'Music for the wedding', en: "You'll play the guitar at Aziz's wedding, with Aziz on the dutar." },
+        driver: { title: 'The wedding driver', en: "You'll drive guests to Aziz's wedding." },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'raqs_tusha_olasizmi')],
+          say: [R('raqs_tusha_olmayman', 'b1'), say('Ҳа, бир оз рақс туша оламан.', 'yes|a|little|dance|go down|I can', 'Yes, I can dance a little.', 'b2')],
+          wrong: [R('isitmam_bor'), R('olma_qanchadan')],
+        },
+        b1: { lines: [l('dilnoza', 'Хавотир олманг, ўргатаман!', "worry|don't take|I'll teach", "Don't worry, I'll teach you!")], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Зўр! Тўйда бирга рақс тушамиз.', "great|at the wedding|together|dance|we'll go down", "Great! We'll dance together at the wedding.")], go: 'c' },
+        c: {
+          lines: [L('dilnoza', 'aziz_dutor_chala_oladi'), l('dilnoza', 'Сиз-чи? Нима қила оласиз?', 'and you?|what|do|can you?', 'And you? What can you do?')],
+          say: [say('Мен гитара чала оламан.', 'I|guitar|play|I can', 'I can play the guitar.', 'd1'), say('Мен машина ҳайдай оламан.', 'I|car|drive|I can', 'I can drive a car.', 'd2')],
+          wrong: [R('tomogim_ogriyapti'), R('chegara_uzoqmi')],
+        },
+        d1: { lines: [l('dilnoza', 'Ажойиб! Тўйда чалинг!', 'wonderful|at the wedding|play', 'Wonderful! Play at the wedding!')], end: 'music' },
+        d2: { lines: [l('dilnoza', 'Яхши! Унда меҳмонларни олиб келасиз.', "good|then|the guests|taking|you'll come", "Good! Then you'll bring the guests.")], end: 'driver' },
+      },
+    },
+  }),
+  pl_uza5: playStory({
+    title: 'Dilnoza Visits', scene: 'st_uzhome',
+    blurb: "You're ill, and Dilnoza has come round. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        doctor: { title: 'To the doctor', en: 'Dilnoza is taking you to the doctor.' },
+        home: { title: 'Soup and rest', en: "You're resting at home, and Dilnoza is bringing soup." },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'qayeringiz_ogriyapti')],
+          say: [R('tomogim_ogriyapti', 'b1'), R('isitmam_bor', 'b2')],
+          wrong: [R('bu_juda_arzon'), R('raqs_tusha_olmayman')],
+        },
+        b1: { lines: [L('dilnoza', 'asalli_choy_iching')], go: 'c' },
+        b2: { lines: [L('dilnoza', 'kop_suv_ichishingiz_kerak')], go: 'c' },
+        c: {
+          lines: [L('dilnoza', 'qachondan_beri_kasalsiz')],
+          ask: 'Build your answer',
+          build: R('ikki_kundan_beri', 'd'),
+          extra: ['кеча', 'уч'],
+        },
+        d: {
+          lines: [L('dilnoza', 'vrachga_borganingiz_yaxshi')],
+          say: [say('Майли, врачга бораман.', "okay|to the doctor|I'll go", "All right, I'll go to the doctor.", 'doc'), say('Йўқ, уйда дам оламан.', "no|at home|rest|I'll take", "No, I'll rest at home.", 'rest')],
+          wrong: [R('chopon_besh_yuz_ming'), R('kelin_juda_chiroyli')],
+        },
+        doc: { lines: [l('dilnoza', 'Яхши. Мен сиз билан бораман.', "good|I|you|with|I'll go", "Good. I'll go with you."), L('dilnoza', 'tezroq_tuzalib')], end: 'doctor' },
+        rest: { lines: [l('dilnoza', 'Майли. Сизга шўрва олиб келаман.', "okay|to you|soup|taking|I'll come", "All right. I'll bring you some soup."), L('dilnoza', 'tezroq_tuzalib')], end: 'home' },
+      },
+    },
+  }),
+  pl_uza6: playStory({
+    title: 'Why Osh?', scene: 'st_uzu2',
+    blurb: "Dilnoza's pupils want to know all about you. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        curious: { title: 'A curious teacher', en: "The class loved hearing you're learning Uzbek too." },
+        friends: { title: 'Among friends', en: 'The class now counts themselves among your friends in Osh.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'nega_oshga_keldingiz')],
+          say: [R('ishlash_uchun_keldim', 'b1'), R('organish_uchun_keldim', 'b2')],
+          wrong: [R('tomogim_ogriyapti'), R('bu_ipakmi')],
+        },
+        b1: { lines: [l('dilnoza', 'Ҳа, сиз яхши ўқитувчисиз.', "yes|you|good|you're a teacher", "Yes, you're a good teacher.")], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Баракалла! Ўзбекчангиз яхши.', 'well done|your Uzbek|good', 'Well done! Your Uzbek is good.')], go: 'c' },
+        c: {
+          lines: [L('dilnoza', 'sinfimizda_yigirma'), l('dilnoza', 'Улар сизга савол бермоқчи.', 'they|to you|question|want to give', 'They want to ask you a question.')],
+          ask: 'Build your answer',
+          build: say('Майли, саволларингизни беринг.', 'okay|your questions|give', 'Okay, ask your questions.', 'd'),
+          extra: ['йўқ', 'кеча'],
+        },
+        d: {
+          lines: [l('dilnoza', 'Нега ўзбек тилини ўрганасиз?', 'why|Uzbek|language (it)|do you learn?', 'Why are you learning Uzbek?')],
+          say: [say('Чунки ўзбек тилига қизиқаман.', "because|Uzbek|to language|I'm interested", "Because I'm interested in Uzbek.", 'e1'), say('Чунки бу ерда дўстларим бор.', 'because|this|place|my friends|there are', 'Because my friends are here.', 'e2')],
+          wrong: [R('isitmam_bor'), R('stullarni_hovliga')],
+        },
+        e1: { lines: [l('dilnoza', 'Ўқувчилар хурсанд бўлди!', 'pupils|happy|became', 'The pupils are delighted!')], end: 'curious' },
+        e2: { lines: [l('dilnoza', 'Ҳа, биз сизнинг дўстларингизмиз!', "yes|we|your|we're your friends", "Yes, we're your friends!")], end: 'friends' },
+      },
+    },
+  }),
+  pl_uza7: playStory({
+    title: 'The Night Before', scene: 'st_uzroad',
+    blurb: "Tomorrow you and Dilnoza cross into Uzbekistan. Make the plan. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        bazaar: { title: 'Straight to the bazaar', en: "Straight to the Andijan bazaar for Aziz's chopon." },
+        tea: { title: 'Tea first', en: 'Tea in Andijan first, then the bazaar.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'ertaga_andijonga_boramiz'), L('dilnoza', 'pasportingizni_oling')],
+          say: [R('chegara_uzoqmi', 'b1'), R('yol_qancha_vaqt', 'b2')],
+          wrong: [R('isitmam_bor'), R('baxtli_bolinglar')],
+        },
+        b1: { lines: [L('dilnoza', 'chegaragacha_on_daqiqa')], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Бир соат. Лекин чегарада навбат бўлиши мумкин.', 'one|hour|but|at the border|queue|being|possible', 'An hour. But there may be a queue at the border.')], go: 'c' },
+        c: {
+          lines: [l('dilnoza', 'Кетишдан олдин нима қиламиз?', 'leaving|before|what|shall we do?', 'What shall we do before we leave?')],
+          ask: 'Build your answer',
+          build: R('ketishdan_oldin_nonushta', 'd'),
+          extra: ['кейин', 'бозорга'],
+        },
+        d: {
+          lines: [l('dilnoza', 'Андижонда аввал қаерга борамиз?', "in Andijan|first|where|shall we go?", 'Where shall we go first in Andijan?')],
+          say: [say('Аввал бозорга борамиз.', "first|to the bazaar|we'll go", "First we'll go to the bazaar.", 'e1'), say('Аввал чой ичамиз.', "first|tea|we'll drink", "First we'll have tea.", 'e2')],
+          wrong: [R('sovuq_suv_ichmang'), R('kirsam_boladimi')],
+        },
+        e1: { lines: [l('dilnoza', 'Яхши! Азизга чопон оламиз.', "good|for Aziz|chopon|we'll buy", "Good! We'll buy Aziz a chopon.")], end: 'bazaar' },
+        e2: { lines: [l('dilnoza', 'Майли! Кейин бозорга борамиз.', "okay|then|to the bazaar|we'll go", "All right! Then we'll go to the bazaar.")], end: 'tea' },
+      },
+    },
+  }),
+  pl_uza8: playStory({
+    title: 'A Gift for Buvi', scene: 'uzbazaar',
+    blurb: "Still in the Andijan bazaar, you want something for Buvi. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        bought: { title: "Buvi's tea bowls", en: 'You bought Buvi new tea bowls in the Andijan bazaar.' },
+        later: { title: 'One more look', en: "You'll come back for Buvi's tea bowls after a look round." },
+      },
+      nodes: {
+        a: {
+          lines: [l('dilnoza', 'Энди Бувига совға оламизми?', 'now|for Granny|gift|shall we buy?', 'Now shall we get something for Granny?'), l('dilnoza', 'Мана, қизил ва кўк пиёлалар.', 'here|red|and|blue|tea bowls', 'Look, red and blue tea bowls.')],
+          say: [say('Қизиллари чиройлироқ.', 'the red ones|prettier', 'The red ones are prettier.', 'b1'), say('Кўклари чиройлироқ.', 'the blue ones|prettier', 'The blue ones are prettier.', 'b2')],
+          wrong: [R('isitmam_bor'), R('pasportingizni_oling')],
+        },
+        b1: { lines: [l('dilnoza', 'Қизиллари олтмиш минг сўм.', 'the red ones|sixty|thousand|som', 'The red ones are sixty thousand som.')], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Кўклари эллик минг сўм.', 'the blue ones|fifty|thousand|som', 'The blue ones are fifty thousand som.')], go: 'c' },
+        c: {
+          lines: [l('dilnoza', 'Андижонда ҳамма савдолашади.', 'in Andijan|everyone|bargains', 'In Andijan, everyone bargains.')],
+          ask: 'Ask the seller. Build your question',
+          build: R('oxirgi_narxi_qancha', 'd'),
+          extra: ['қаерда', 'арзон'],
+        },
+        d: {
+          lines: [l('dilnoza', 'Сотувчи нархни ўн минг сўм туширди.', 'the seller|the price|ten|thousand|som|lowered', 'The seller took ten thousand som off the price.')],
+          say: [R('sovgaga_olaman', 'e1'), say('Ўйлаб кўраман. Яна айланамиз.', "thinking|I'll see|again|we'll walk around", "I'll think about it. Let's look around some more.", 'e2')],
+          wrong: [R('tomogim_ogriyapti'), R('xudo_baxt_bersin')],
+        },
+        e1: { lines: [l('dilnoza', 'Зўр! Буви жуда хурсанд бўлади.', 'great|Granny|very|happy|will be', 'Great! Granny will be so happy.')], end: 'bought' },
+        e2: { lines: [l('dilnoza', 'Майли. Лекин қайтиб келамиз!', "okay|but|returning|we'll come", "All right. But we'll come back!")], end: 'later' },
+      },
+    },
+  }),
+  pl_uza9: playStory({
+    title: 'Plan B', scene: 'uzweather',
+    blurb: "Aziz is worried about the weather for the wedding. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        lift: { title: 'A lift from the groom', en: 'Aziz will pick you up himself on the wedding day.' },
+        taxi: { title: 'By taxi', en: "You'll come to the wedding by taxi, early." },
+      },
+      nodes: {
+        a: {
+          lines: [L('aziz', 'agar_yomgir_toy'), l('aziz', 'Сиз нима деб ўйлайсиз?', 'you|what|saying|do you think?', 'What do you think?')],
+          say: [R('yomgir_yogmasa_hovlida', 'b1'), R('ikkalasi_ham_yaxshi', 'b2')],
+          wrong: [R('tomogim_ogriyapti'), R('oxirgi_narxi_qancha')],
+        },
+        b1: { lines: [l('aziz', 'Ҳа. Худо хоҳласа, ёмғир ёғмайди.', "yes|God|if He wills|rain|won't fall", "Yes. God willing, it won't rain.")], go: 'c' },
+        b2: { lines: [l('aziz', 'Тўғри. Энг муҳими, ҳамма келсин!', 'right|most|important|everyone|let come', 'True. The main thing is that everyone comes!')], go: 'c' },
+        c: {
+          lines: [l('aziz', 'Тўйдан олдин ёрдам бера оласизми?', 'the wedding|before|help|give|can you?', 'Can you help before the wedding?')],
+          ask: 'Build your answer',
+          build: R('vaqtim_bolsa_yordam', 'd'),
+          extra: ['ёмғир', 'йўқ'],
+        },
+        d: {
+          lines: [l('aziz', 'Раҳмат! Тўйга қандай келасиз?', 'thanks|to the wedding|how|will you come?', 'Thanks! How will you get to the wedding?')],
+          say: [R('mashina_bolmasa_avtobus', 'e1'), say('Таксида келаман.', "by taxi|I'll come", "I'll come by taxi.", 'e2')],
+          wrong: [R('isitmam_bor'), R('bu_ipakmi')],
+        },
+        e1: { lines: [l('aziz', 'Йўқ, мен сизни олиб кетаман!', "no|I|you|taking|I'll go", "No, I'll pick you up!")], end: 'lift' },
+        e2: { lines: [l('aziz', 'Майли.', 'okay', 'All right.'), L('aziz', 'vaqtli_keling')], end: 'taxi' },
+      },
+    },
+  }),
+  pl_uza10: playStory({
+    title: 'Jobs for John', scene: 'st_uzu3',
+    blurb: "The wedding is tomorrow and there's work to do. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        done: { title: 'All ready', en: 'Everything is ready, and Buvi sends you off to rest.' },
+        together: { title: 'Chairs together', en: 'You and Aziz put out the last chairs together.' },
+      },
+      nodes: {
+        a: {
+          lines: [l('aziz', 'Жон, ёрдам керак!', 'John|help|is needed', 'John, I need help!'), L('aziz', 'toy_oshi_sabzi')],
+          say: [say('Мен сабзи тўғрайман.', "I|carrots|I'll chop", "I'll chop the carrots.", 'b1'), say('Мен бозорга бориб, сабзи оламан.', "I|to the bazaar|going|carrots|I'll buy", "I'll go to the bazaar and buy carrots.", 'b2')],
+          wrong: [R('sovgaga_olaman'), R('isitmam_bor')],
+        },
+        b1: { lines: [L('aziz', 'sabzini_yuvib_tograng')], go: 'c' },
+        b2: { lines: [L('aziz', 'non_olib_tez_qayting')], go: 'c' },
+        c: {
+          lines: [L('buvi', 'piyolalarni_tayyorlab'), l('buvi', 'Кейин стулларни ҳовлига қўйинг.', 'then|the chairs|to the courtyard|put', 'Then put the chairs in the courtyard.')],
+          ask: 'Build your answer',
+          build: say('Хўп, ҳозир қиламан.', "okay|now|I'll do", "Okay, I'll do it now.", 'd'),
+          extra: ['эртага', 'йўқ'],
+        },
+        d: {
+          lines: [L('buvi', 'hamma_narsa_tayyormi')],
+          say: [say('Ҳа, ҳамма нарса тайёр!', 'yes|all|thing|ready', "Yes, everything's ready!", 'e1'), say('Йўқ, ҳали стуллар йўқ.', "no|yet|chairs|there aren't", "No, the chairs aren't out yet.", 'e2')],
+          wrong: [R('oxirgi_narxi_qancha'), R('tomogim_ogriyapti')],
+        },
+        e1: { lines: [l('buvi', 'Баракалла, болам! Энди дам олинг.', 'well done|my child|now|rest|take', 'Well done, dear! Now get some rest.')], end: 'done' },
+        e2: { lines: [l('aziz', 'Майли, бирга қўямиз.', "okay|together|we'll put", "Okay, we'll put them out together."), l('buvi', 'Баракалла!', 'well done', 'Well done!')], end: 'together' },
+      },
+    },
+  }),
+  pl_uza11: playStory({
+    title: 'At the Wedding', scene: 'uzhovli',
+    blurb: "You're at Aziz's wedding, and it's nearly time for your toast. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        dance: { title: 'On the dance floor', en: 'You danced at the wedding, and everyone clapped.' },
+        plov: { title: 'Wedding plov', en: 'You sat with Buvi and ate the wedding plov.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'oq_koylak_kiygan')],
+          say: [R('kelin_juda_chiroyli', 'b1'), R('yonimda_otirgan', 'b2')],
+          wrong: [R('tomogim_ogriyapti'), R('pasportingizni_oling')],
+        },
+        b1: { lines: [l('dilnoza', 'Ҳа! Азиз ҳам жуда хурсанд.', 'yes|Aziz|also|very|happy', "Yes! And Aziz is so happy.")], go: 'c' },
+        b2: { lines: [l('dilnoza', 'У Азизнинг амакиси. Ошни у пиширган.', "he|Aziz's|uncle|the plov (it)|he|cooked", "That's Aziz's uncle. He cooked the plov.")], go: 'c' },
+        c: {
+          lines: [L('aziz', 'soz_dostimiz_jonga')],
+          ask: 'Your toast. Build it',
+          build: R('yoshlar_baxtli_bolsin', 'd'),
+          extra: ['сабзи', 'кеча'],
+        },
+        d: {
+          lines: [L('dilnoza', 'keling_raqsga_tushing')],
+          say: [say('Майли, рақсга тушаман!', "okay|to dance|I'll go down", "Okay, I'll dance!", 'e1'), say('Йўқ, раҳмат. Мен ош ейман.', "no|thanks|I|plov|I'll eat", "No thanks, I'll have some plov.", 'e2')],
+          wrong: [R('isitmam_bor'), R('oxirgi_narxi_qancha')],
+        },
+        e1: { lines: [l('dilnoza', 'Баракалла! Ҳамма қарсак чаляпти!', 'well done|everyone|applause|is playing', "Bravo! Everyone's clapping!")], end: 'dance' },
+        e2: { lines: [l('buvi', 'Олинг, олинг! Тўй оши жуда мазали.', 'take|take|wedding|plov|very|tasty', 'Have some, have some! The wedding plov is delicious.')], end: 'plov' },
+      },
+    },
+  }),
+  pl_uza12: playStory({
+    title: 'A Message from Malika', scene: 'st_uzhovli',
+    blurb: "Malika has invited you and Buvi over. Pass the message on. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        sweets: { title: 'Sweets for Malika', en: "You and Buvi will take sweets to Aziz and Malika's on Saturday." },
+        fruit: { title: "Apples from Buvi's garden", en: "You and Buvi will take apples from her garden on Saturday." },
+      },
+      nodes: {
+        a: {
+          lines: [L('buvi', 'nima_gap')],
+          say: [say('Азиз қўнғироқ қилди.', 'Aziz|call|made', 'Aziz called.', 'b1'), say('Малика бир гап айтди.', 'Malika|one|word|said', 'Malika said something.', 'b2')],
+          wrong: [R('isitmam_bor'), R('chegara_uzoqmi')],
+        },
+        b1: { lines: [L('buvi', 'aziz_nima_dedi')], go: 'c' },
+        b2: { lines: [l('buvi', 'Ростми? Нима деди?', 'really?|what|did she say?', 'Really? What did she say?')], go: 'c' },
+        c: {
+          lines: [l('buvi', 'Айтинг, айтинг!', 'tell|tell', 'Go on, tell me!')],
+          ask: 'Pass on the message. Build it',
+          build: say('Малика «шанба куни келинглар» деди.', 'Malika|Saturday|on day|come (all of you)|said', 'Malika said, "Come over on Saturday."', 'd'),
+          extra: ['сўради', 'кеча'],
+        },
+        d: {
+          lines: [l('buvi', 'Яхши! Нима олиб борамиз?', "good|what|taking|shall we go?", 'Good! What shall we take?')],
+          say: [say('Ширинлик олиб борамиз.', "sweets|taking|we'll go", "We'll take sweets.", 'e1'), say('Мева олиб борамиз.', "fruit|taking|we'll go", "We'll take fruit.", 'e2')],
+          wrong: [R('isitmam_bor'), R('suza_olmayman')],
+        },
+        e1: { lines: [l('buvi', 'Баракалла. Малика ширинликни яхши кўради.', 'well done|Malika|sweets (it)|well|sees', 'Good idea. Malika loves sweets.')], end: 'sweets' },
+        e2: { lines: [l('buvi', 'Майли. Боғимдан олма оламиз.', "okay|from my garden|apples|we'll take", "All right. We'll take apples from my garden.")], end: 'fruit' },
+      },
+    },
+  }),
+  pl_uza13: playStory({
+    title: 'Tell Us!', scene: 'st_uzu2',
+    blurb: "Dilnoza wants to hear about Andijan, in Uzbek. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        found: { title: 'Lost and found', en: 'You told how you got lost in Andijan, and how Dilnoza found you.' },
+        tea: { title: 'Tea after the rain', en: 'You told how the rain came, and the tea afterwards.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'aytib_bering_nima_boldi')],
+          say: [R('bir_kuni_andijonga', 'b1'), R('bilasizmi_adashib', 'b2')],
+          wrong: [R('isitmam_bor'), R('stullarni_hovliga')],
+        },
+        b1: { lines: [l('dilnoza', 'Хўш, кейин-чи?', 'so|and then?', 'So, and then?')], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Вой! Кейин-чи?', 'oh|and then?', 'Oh no! And then?')], go: 'c' },
+        c: {
+          lines: [l('dilnoza', 'Давом этинг!', 'continuing|do', 'Go on!')],
+          ask: 'Build the next part',
+          build: R('bozorga_kelganda_yomgir', 'd'),
+          extra: ['эртага', 'уйда'],
+        },
+        d: {
+          lines: [l('dilnoza', 'Кейин нима бўлди?', 'then|what|happened?', 'What happened next?')],
+          say: [R('keyin_esa_topdi', 'e1'), R('shundan_keyin_choy', 'e2')],
+          wrong: [R('oxirgi_narxi_qancha'), R('vrachga_borganingiz_yaxshi')],
+        },
+        e1: { lines: [l('dilnoza', 'Ҳа, мен топдим! Ҳамма кулди.', 'yes|I|found|everyone|laughed', 'Yes, I found you! Everyone laughed.')], end: 'found' },
+        e2: { lines: [l('dilnoza', 'Ҳа, ўша чой жуда мазали эди!', 'yes|that|tea|very|tasty|was', 'Yes, that tea was delicious!')], end: 'tea' },
+      },
+    },
+  }),
+  pl_uza14: playStory({
+    title: 'Your Story', scene: 'uzchurch',
+    blurb: "At the home group, Aziz asks you to tell your story. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        friend: { title: 'A friend who invited you', en: 'You told how a friend invited you to church.' },
+        word: { title: 'The first time you read', en: 'You told how you read the Bible for the first time.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('aziz', 'hayotingiz_haqida')],
+          say: [R('amerikada_tugilganman', 'b1'), R('kichik_shaharda_osganman', 'b2')],
+          wrong: [R('oxirgi_narxi_qancha'), R('stullarni_hovliga')],
+        },
+        b1: { lines: [l('aziz', 'Оилангиз ҳам Америкадами?', 'your family|also|in America?', 'Is your family in America too?')], go: 'c' },
+        b2: { lines: [l('aziz', 'Мен ҳам кичик шаҳарда ўсганман.', 'I|also|small|in a town|I grew up', 'I grew up in a small town too.')], go: 'c' },
+        c: {
+          lines: [l('aziz', 'Ҳаётингиз қачон ўзгарди?', 'your life|when|changed?', 'When did your life change?')],
+          ask: 'Build your answer',
+          build: R('yigirma_yoshimda', 'd'),
+          extra: ['кеча', 'бугун'],
+        },
+        d: {
+          lines: [l('aziz', 'Нима бўлди?', 'what|happened?', 'What happened?')],
+          say: [R('dostim_taklif_qildi', 'e1'), R('birinchi_marta_kitob', 'e2')],
+          wrong: [R('isitmam_bor'), R('bu_juda_arzon')],
+        },
+        e1: { lines: [l('aziz', 'Дўстлар муҳим. Худо дўстлар орқали ишлайди.', 'friends|important|God|friends|through|works', 'Friends matter. God works through friends.')], end: 'friend' },
+        e2: { lines: [l('aziz', 'Худонинг сўзи ҳаётни ўзгартиради.', "God's|word|life (it)|changes", "God's word changes lives.")], end: 'word' },
+      },
+    },
+  }),
+  pl_uza15: playStory({
+    title: 'Sitting with Dilnoza', scene: 'st_uzhome',
+    blurb: "Dilnoza's mother is in hospital. Stay with her a while. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        food: { title: 'Dinner on the way', en: "You're taking food round for Dilnoza and her mother." },
+        pray: { title: 'A prayer together', en: 'You prayed with Dilnoza for her mother.' },
+      },
+      nodes: {
+        a: {
+          lines: [L('dilnoza', 'onam_kasalxonada')],
+          say: [R('xavotir_olmang', 'b1'), R('onangizning_ahvoli', 'b2')],
+          wrong: [R('bu_juda_arzon'), R('raqs_tusha_olasizmi')],
+        },
+        b1: { lines: [L('dilnoza', 'juda_xavotirdaman')], go: 'c' },
+        b2: { lines: [l('dilnoza', 'Бир оз яхшироқ, лекин ҳали касалхонада.', 'a|little|better|but|still|in hospital', "A little better, but still in hospital.")], go: 'c' },
+        c: {
+          lines: [l('dilnoza', 'Эртага касалхонага бораман.', "tomorrow|to the hospital|I'll go", "I'm going to the hospital tomorrow.")],
+          ask: 'Build your answer',
+          build: R('kerak_bolsa_qongiroq', 'd'),
+          extra: ['бугун', 'ёмғир'],
+        },
+        d: {
+          lines: [l('dilnoza', 'Раҳмат. Сиз яхши дўстсиз.', "thanks|you|good|you're a friend", "Thank you. You're a good friend.")],
+          say: [R('sizga_ovqat_olib_kelaman', 'e1'), say('Ибодат қилайликми?', 'prayer|shall we make?', 'Shall we pray?', 'e2')],
+          wrong: [R('oxirgi_narxi_qancha'), R('stullarni_hovliga')],
+        },
+        e1: { lines: [l('dilnoza', 'Раҳмат! Онам ҳам хурсанд бўлади.', 'thanks|my mother|also|happy|will be', 'Thank you! My mother will be pleased too.')], end: 'food' },
+        e2: { lines: [l('dilnoza', 'Ҳа, илтимос.', 'yes|please', 'Yes, please.'), l('dilnoza', 'Омин. Ибодатингиз учун раҳмат.', 'amen|your prayer|for|thanks', 'Amen. Thank you for praying.')], end: 'pray' },
+      },
+    },
+  }),
+  pl_uza16: playStory({
+    title: 'Summer Plans', scene: 'st_uzhovli',
+    blurb: "Over tea at Aziz's new home, the talk turns to summer. You're John.",
+    play: {
+      you: 'john', start: 'a', huh, depth: 4,
+      endings: {
+        trip: { title: 'Samarkand in summer', en: "You're going to Samarkand with Aziz and Malika this summer." },
+        think: { title: 'Thinking it over', en: "You're thinking about the summer trip. There's time." },
+      },
+      nodes: {
+        a: {
+          lines: [L('aziz', 'rejalaringiz_qanday')],
+          say: [R('yana_bir_yil_qolmoqchiman', 'b1'), R('orzuim_ozbekcha', 'b2')],
+          wrong: [R('isitmam_bor'), R('oxirgi_narxi_qancha')],
+        },
+        b1: { lines: [l('aziz', 'Зўр! Унда ёзда бирга саёҳат қиламиз.', "great|then|in summer|together|trip|we'll make", "Great! Then we'll travel together this summer.")], go: 'c' },
+        b2: { lines: [l('aziz', 'Сиз аллақачон яхши гапирасиз!', 'you|already|well|you speak', 'You already speak well!')], go: 'c' },
+        c: {
+          lines: [L('aziz', 'balki_yozda')],
+          ask: 'Build your answer',
+          build: R('yaxshi_boladi_deb', 'd'),
+          extra: ['эмас', 'кеча'],
+        },
+        d: {
+          lines: [l('aziz', 'Сиз ҳам келасизми?', 'you|also|will you come?', 'Will you come too?')],
+          say: [say('Ҳа, албатта бораман!', "yes|of course|I'll go", "Yes, of course I'll come!", 'e1'), R('bilmadim_oylab', 'e2')],
+          wrong: [R('tomogim_ogriyapti'), R('stullarni_hovliga')],
+        },
+        e1: { lines: [l('aziz', 'Зўр! Малика ҳам жуда хурсанд бўлади.', 'great|Malika|also|very|happy|will be', 'Great! Malika will be so pleased too.')], end: 'trip' },
+        e2: { lines: [l('aziz', 'Майли, ўйлаб кўринг. Вақт бор.', 'okay|thinking|see|time|there is', "All right, think it over. There's time.")], end: 'think' },
+      },
+    },
+  }),
 };
 
 export const UNITS = [
@@ -1132,6 +1649,7 @@ export const UNITS = [
       { type: 'chest', id: 'uza1c1' },
       { type: 'lesson', id: 'uza1l3', title: 'In the flat', items: ['ua_vannaxona', 'ua_issiq_suv', 'ua_gaz', 'ua_mebel', 'ua_toza', 'ua_bosh'], sentences: ['uas_issiq_suv_bormi', 'uas_gaz_ham_bor', 'uas_kvartira_boshmi', 'uas_xona_toza', 'uas_vannaxona_qayerda', 'uas_mebel_kerak_emas'] },
       { type: 'lesson', id: 'uza1l4', title: 'House rules', items: ['ua_kerak_emas', 'ua_mumkin', 'ua_chekish', 'ua_kechasi', 'ua_shovqin', 'ua_albatta'], sentences: ['uas_chekish_mumkin_emas', 'uas_kechasi_shovqin', 'uas_oyoq_kiyimni_yechish', 'uas_mehmonlar_kelishi_mumkinmi', 'uas_albatta_mumkin'] },
+      { type: 'story', id: 'st_uza1b' },
       { type: 'story', id: 'st_uza1' },
       { type: 'review', id: 'uza1r' },
     ],
@@ -1155,6 +1673,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza2l3', title: 'Do me a favour', items: ['ua_aytib_bering', 'ua_yozib_bering', 'ua_qayta', 'ua_xabar', 'ua_aytib_qoying'], sentences: ['uas_manzilni_yozib', 'uas_azizga_aytib_qoying', 'uas_unga_xabar_bering', 'uas_qayta_qongiroq_qiling', 'uas_yana_aytib_bering'] },
       { type: 'lesson', id: 'uza2l4', title: 'If you could…', items: ['ua_mumkin_bolsa', 'ua_vaqtingiz_bolsa', 'ua_bosh_bolsangiz', 'ua_yangilik', 'ua_uylanyapman'], sentences: ['uas_mumkin_bolsa', 'uas_vaqtingiz_bolsa', 'uas_bosh_bolsangiz', 'uas_katta_yangilik', 'uas_men_uylanyapman'] },
       { type: 'story', id: 'st_uza2' },
+      { type: 'story', id: 'pl_uza2' },
       { type: 'review', id: 'uza2r' },
     ],
   },
@@ -1176,6 +1695,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza3l3', title: 'Long ago', items: ['ua_otgan_yil', 'ua_ilgari', 'ua_yoshligimda', 'ua_turmushga_chiqqanman', 'ua_oldin'], sentences: ['uas_otgan_yil_oshda', 'uas_ilgari_maktab', 'uas_yoshligimda_kop', 'uas_ellik_yil_oldin', 'uas_erim_bilan_andijonda'] },
       { type: 'lesson', id: 'uza3l4', title: 'Never, still', items: ['ua_hech_kim', 'ua_hech_qayerda', 'ua_hali_ham', 'ua_eslayman', 'ua_unutdim'], sentences: ['uas_hech_kim_aytmagan', 'uas_hech_qayerda_kormaganman', 'uas_hali_ham_eslayman', 'uas_ismingizni_unutdim', 'uas_osha_kunni_eslayman'] },
       { type: 'story', id: 'st_uza3' },
+      { type: 'story', id: 'pl_uza3' },
       { type: 'review', id: 'uza3r' },
     ],
   },
@@ -1197,6 +1717,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza4l3', title: 'Music and dancing', items: ['ua_raqs', 'ua_raqs_tushaman', 'ua_kuylay_olasizmi', 'ua_chala_olaman', 'ua_dutor'], sentences: ['uas_raqs_tusha_olasizmi', 'uas_raqs_tusha_olmayman', 'uas_dilnoza_raqs_tushadi', 'uas_aziz_dutor_chala_oladi', 'uas_qoshiq_kuylay_olasizmi'] },
       { type: 'lesson', id: 'uza4l4', title: 'May I? I can\'t', items: ['ua_kirsam_boladimi', 'ua_boladi', 'ua_bolmaydi', 'ua_kela_olmayman', 'ua_afsus'], sentences: ['uas_kirsam_boladimi', 'uas_ha_boladi_keling', 'uas_afsus_kela_olmayman', 'uas_bugun_bolmaydi', 'uas_shanba_kela_olaman'] },
       { type: 'story', id: 'st_uza4' },
+      { type: 'story', id: 'pl_uza4' },
       { type: 'review', id: 'uza4r' },
     ],
   },
@@ -1218,6 +1739,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza5l3', title: 'Good advice', items: ['ua_dam_olishingiz_kerak', 'ua_yaxshisi', 'ua_borganingiz_yaxshi', 'ua_asal', 'ua_limon'], sentences: ['uas_dam_olishingiz_kerak', 'uas_vrachga_borganingiz_yaxshi', 'uas_yaxshisi_uyda_qoling', 'uas_asalli_choy_iching', 'uas_kop_suv_ichishingiz_kerak'] },
       { type: 'lesson', id: 'uza5l4', title: 'Get well soon', items: ['ua_chiqmang', 'ua_tuzalib_keting', 'ua_tuzaldim', 'ua_ozingizni_asrang', 'ua_yaxshiroq'], sentences: ['uas_bugun_tashqariga_chiqmang', 'uas_sovuq_suv_ichmang', 'uas_tezroq_tuzalib', 'uas_endi_yaxshiroqman', 'uas_ozingizni_asrang', 'uas_xudoga_shukur_tuzaldim'] },
       { type: 'story', id: 'st_uza5' },
+      { type: 'story', id: 'pl_uza5' },
       { type: 'review', id: 'uza5r' },
     ],
   },
@@ -1240,6 +1762,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza6l3', title: 'In order to', items: ['ua_ishlash_uchun', 'ua_organish_uchun', 'ua_yordam_berish', 'ua_maqsad'], sentences: ['uas_ishlash_uchun_keldim', 'uas_organish_uchun_keldim', 'uas_maqsadim_yordam', 'uas_non_olish_uchun', 'uas_nima_uchun'] },
       { type: 'lesson', id: 'uza6l4', title: 'But, too, actually', items: ['ua_lekin', 'ua_ham', 'ua_aslida', 'ua_shunday', 'ua_hammasi'], sentences: ['uas_charchadim_lekin', 'uas_men_ham_charchadim', 'uas_aslida_oqituvchiman', 'uas_ha_shunday', 'uas_hammasi_yaxshi_chunki'] },
       { type: 'story', id: 'st_uza6' },
+      { type: 'story', id: 'pl_uza6' },
       { type: 'review', id: 'uza6r' },
     ],
   },
@@ -1261,6 +1784,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza7l3', title: 'Before and after', items: ['ua_ketishdan_oldin', 'ua_kelgandan_keyin', 'ua_avval', 'ua_keyin', 'ua_chegaragacha'], sentences: ['uas_ketishdan_oldin_nonushta', 'uas_chegaradan_otgandan_keyin', 'uas_avval_bozorga', 'uas_chegaragacha_on_daqiqa', 'uas_kelgandan_keyin_qongiroq'] },
       { type: 'lesson', id: 'uza7l4', title: 'At the border', items: ['ua_navbat', 'ua_qayerga_ketyapsiz', 'ua_sumka', 'ua_oching', 'ua_otishingiz_mumkin'], sentences: ['uas_chegarada_navbat', 'uas_qayerga_ketyapsiz', 'uas_dostimning_toyiga', 'uas_sumkangizni_oching', 'uas_marhamat_otishingiz'] },
       { type: 'story', id: 'st_uza7' },
+      { type: 'story', id: 'pl_uza7' },
       { type: 'review', id: 'uza7r' },
     ],
   },
@@ -1282,6 +1806,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza8l3', title: 'Prices in сўм', items: ['ua_narx', 'ua_qanchadan', 'ua_kilo', 'ua_yarim', 'ua_oxirgi_narx'], sentences: ['uas_olma_qanchadan', 'uas_kilosi_on_ikki_ming', 'uas_yarim_kilo_bering', 'uas_oxirgi_narxi_qancha', 'uas_chopon_besh_yuz_ming'] },
       { type: 'lesson', id: 'uza8l4', title: 'Choosing a gift', items: ['ua_undan_kora', 'ua_ipak', 'ua_tanladim', 'ua_sovgaga', 'ua_yoqdi', 'ua_rang'], sentences: ['uas_undan_kora_bu_yaxshiroq', 'uas_ipak_choponni_tanladim', 'uas_sovgaga_olaman', 'uas_bu_menga_yoqdi', 'uas_azizga_qaysi_rang'] },
       { type: 'story', id: 'st_uza8' },
+      { type: 'story', id: 'pl_uza8' },
       { type: 'review', id: 'uza8r' },
     ],
   },
@@ -1303,6 +1828,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza9l3', title: 'What if…?', items: ['ua_bolmasa', 'ua_kelmasa', 'ua_unda', 'ua_nima_qilamiz', 'ua_kutamiz'], sentences: ['uas_agar_aziz_kelmasa', 'uas_unda_kutamiz', 'uas_bolmasa_ertaga', 'uas_mashina_bolmasa_avtobus', 'uas_unda_men_qongiroq'] },
       { type: 'lesson', id: 'uza9l4', title: 'This or that', items: ['ua_yoki', 'ua_ikkalasi', 'ua_farqi_yoq', 'ua_ozingiz_biling'], sentences: ['uas_choy_yoki_kofe', 'uas_yoki_bugun_yoki_ertaga', 'uas_ikkalasi_ham_yaxshi', 'uas_menga_farqi_yoq', 'uas_ozingiz_biling'] },
       { type: 'story', id: 'st_uza9' },
+      { type: 'story', id: 'pl_uza9' },
       { type: 'review', id: 'uza9r' },
     ],
   },
@@ -1325,6 +1851,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza10l3', title: 'Get it ready', items: ['ua_tayyor', 'ua_tayyorlab_qoying', 'ua_qoying', 'ua_kotarib', 'ua_tozalab'], sentences: ['uas_hamma_narsa_tayyormi', 'uas_piyolalarni_tayyorlab', 'uas_stullarni_hovliga', 'uas_stolni_kotarib_bering', 'uas_hovlini_tozalab_qoydim'] },
       { type: 'lesson', id: 'uza10l4', title: 'Up at dawn', items: ['ua_saharda', 'ua_uygonaman', 'ua_vaqtli', 'ua_turamiz', 'ua_ertalabki'], sentences: ['uas_toy_oshi_saharda', 'uas_soat_beshda_uygonaman', 'uas_ertaga_vaqtli_turamiz', 'uas_ertalabki_oshga', 'uas_vaqtli_keling'] },
       { type: 'story', id: 'st_uza10' },
+      { type: 'story', id: 'pl_uza10' },
       { type: 'review', id: 'uza10r' },
     ],
   },
@@ -1346,6 +1873,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza11l3', title: 'The one who…', items: ['ua_kelgan', 'ua_kiygan', 'ua_otirgan', 'ua_pishirgan', 'ua_odam'], sentences: ['uas_andijondan_kelgan', 'uas_oq_koylak_kiygan', 'uas_yonimda_otirgan', 'uas_oshni_pishirgan_odam', 'uas_bu_men_olgan_sovga'] },
       { type: 'lesson', id: 'uza11l4', title: 'Toasts and dancing', items: ['ua_soz', 'ua_qarsak', 'ua_hammaga', 'ua_raqsga_tushing', 'ua_minnatdorman'], sentences: ['uas_soz_dostimiz_jonga', 'uas_hammaga_rahmat', 'uas_keling_raqsga_tushing', 'uas_qarsak_chalaylik', 'uas_sizlardan_minnatdorman'] },
       { type: 'story', id: 'st_uza11' },
+      { type: 'story', id: 'pl_uza11' },
       { type: 'review', id: 'uza11r' },
     ],
   },
@@ -1367,6 +1895,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza12l3', title: 'News', items: ['ua_gap', 'ua_eshitdim', 'ua_rostmi', 'ua_tabrikladi', 'ua_aytishicha'], sentences: ['uas_nima_gap', 'uas_eshitdim_malika_oqituvchi', 'uas_rostmi', 'uas_hamma_kelinni_tabrikladi', 'uas_buvining_aytishicha'] },
       { type: 'lesson', id: 'uza12l4', title: 'Passing it on', items: ['ua_salom_ayting', 'ua_deyapti', 'ua_aytmoqchi', 'ua_iltimos_qildi', 'ua_aytib_qoyaman'], sentences: ['uas_onangizga_salom', 'uas_buvi_salom_deyapti', 'uas_aziz_aytmoqchi', 'uas_malika_keling_deb', 'uas_albatta_aytib_qoyaman'] },
       { type: 'story', id: 'st_uza12' },
+      { type: 'story', id: 'pl_uza12' },
       { type: 'review', id: 'uza12r' },
     ],
   },
@@ -1388,6 +1917,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza13l3', title: 'How it felt', items: ['ua_qorqdim', 'ua_kuldim', 'ua_hayron_qoldim', 'ua_xafa_boldim', 'ua_quvondim'], sentences: ['uas_juda_qorqdim', 'uas_hamma_kuldi', 'uas_men_hayron_qoldim', 'uas_xafa_bolmang', 'uas_sovgani_korib_quvondi'] },
       { type: 'lesson', id: 'uza13l4', title: 'And so…', items: ['ua_keyin_esa', 'ua_bilasizmi', 'ua_xullas', 'ua_ana_shunday', 'ua_ishonasizmi'], sentences: ['uas_bilasizmi_adashib', 'uas_keyin_esa_topdi', 'uas_xullas_yaxshi_tugadi', 'uas_ana_shunday_boldi', 'uas_ishonasizmi_chopon'] },
       { type: 'story', id: 'st_uza13' },
+      { type: 'story', id: 'pl_uza13' },
       { type: 'review', id: 'uza13r' },
     ],
   },
@@ -1410,6 +1940,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza14l3', title: 'What I believe', items: ['ua_ishondim', 'ua_kechirdi', 'ua_umid', 'ua_yolgiz', 'ua_yonimda'], sentences: ['uas_isoga_ishondim', 'uas_xudo_meni_kechirdi', 'uas_hayotimda_umid_bor', 'uas_yolgiz_emasman', 'uas_xudo_doim_yonimda'] },
       { type: 'lesson', id: 'uza14l4', title: 'With respect', items: ['ua_fikr', 'ua_hurmat_bilan', 'ua_tinglayman', 'ua_bahslashmayman', 'ua_bolishmoqchiman'], sentences: ['uas_sizning_fikringiz', 'uas_hurmat_bilan_tinglayman', 'uas_bahslashmayman', 'uas_bir_narsani_bolishmoqchiman', 'uas_aytganingiz_uchun'] },
       { type: 'story', id: 'st_uza14' },
+      { type: 'story', id: 'pl_uza14' },
       { type: 'review', id: 'uza14r' },
     ],
   },
@@ -1431,6 +1962,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza15l3', title: "I'm here for you", items: ['ua_yoningizdaman', 'ua_kerak_bolsa', 'ua_yordam_kerakmi', 'ua_har_doim'], sentences: ['uas_men_yoningizdaman', 'uas_kerak_bolsa_qongiroq', 'uas_yordam_kerakmi', 'uas_sizga_ovqat_olib_kelaman', 'uas_har_doim_kelishingiz'] },
       { type: 'lesson', id: 'uza15l4', title: 'Praying together', items: ['ua_ibodat_qilaylik', 'ua_shifo', 'ua_kuch', 'ua_bersin'], sentences: ['uas_birga_ibodat_qilaylik', 'uas_xudo_shifo_bersin', 'uas_xudo_kuch_bersin', 'uas_iso_masih_nomi_bilan', 'uas_ibodatingiz_uchun'] },
       { type: 'story', id: 'st_uza15' },
+      { type: 'story', id: 'pl_uza15' },
       { type: 'review', id: 'uza15r' },
     ],
   },
@@ -1452,6 +1984,7 @@ export const UNITS = [
       { type: 'lesson', id: 'uza16l3', title: 'Dreams', items: ['ua_orzu', 'ua_xohlardim', 'ua_oz', 'ua_qurmoqchimiz', 'ua_kelajak'], sentences: ['uas_orzuim_ozbekcha', 'uas_oz_uyimizni_qurmoqchimiz', 'uas_kelajakda_oqituvchi', 'uas_kelajak_haqida', 'uas_xudo_xohlasa_hammasi'] },
       { type: 'lesson', id: 'uza16l4', title: 'Goodbye for now', items: ['ua_sogindim', 'ua_xabarlashamiz', 'ua_kelib_turing', 'ua_unutmayman', 'ua_yaxshi_qoling'], sentences: ['uas_sizni_sogindim', 'uas_xabarlashamiz_xopmi', 'uas_tez_tez_kelib_turing', 'uas_bu_yilni_unutmayman', 'uas_yaxshi_qoling'] },
       { type: 'story', id: 'st_uza16' },
+      { type: 'story', id: 'pl_uza16' },
       { type: 'review', id: 'uza16r' },
     ],
   },
