@@ -157,13 +157,16 @@ const cors = {
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+// Supabase wants the same key twice: as a bearer token and as "apikey".
+const authHeaders = (bearer: string, key: string, extra: Record<string, string> = {}) =>
+  new Headers([["Authorization", bearer], ["apikey", key], ...Object.entries(extra)]);
 const clean = (s: unknown, max: number) =>
   typeof s === "string" ? s.replace(/[<>\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
 async function reserve(uid: string, turns: number, chars: number): Promise<string> {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_talk`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${SERVICE}`, apikey: SERVICE, "Content-Type": "application/json" },
+    headers: authHeaders(`Bearer ${SERVICE}`, SERVICE, { "Content-Type": "application/json" }),
     body: JSON.stringify({ uid, add_turns: turns, add_chars: chars, day_turns: DAY_TURNS, month_turns: MONTH_TURNS, month_chars: MONTH_CHARS }),
   });
   if (!r.ok) throw new Error(`reserve_talk ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -262,7 +265,7 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return json(401, { error: "Sign in to have a conversation." });
-    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: auth, apikey: req.headers.get("apikey") || ANON } });
+    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: authHeaders(auth, req.headers.get("apikey") || ANON) });
     const user = who.ok ? await who.json() : null;
     if (!user?.id) return json(401, { error: "Please sign in again." });
     const body = await req.json().catch(() => ({}));
