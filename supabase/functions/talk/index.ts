@@ -124,6 +124,31 @@ const SCENES: Record<string, Scene> = {
     goals: ["Say what you're looking for", "Ask about the rent or the room", "Ask about a house rule, or agree to rent it"],
     level: "A2",
   },
+
+  phone: {
+    who: "Aziz, the learner's cheerful friend, who has just got engaged",
+    where: "A phone call. Aziz is calling from Osh with big news: he is marrying Malika from Andijan in the autumn, and he wants the learner at the wedding. The line is a little bad at first.",
+    goals: ["Answer the phone and greet him", "Congratulate him or ask about the wedding", "Say whether you can come, or offer to help"],
+    level: "A2",
+  },
+  past: {
+    who: "Buvi, Aziz's grandmother, who loves to talk about the old days",
+    where: "Buvi's courtyard in Osh, over tea. She asks the learner what they have done in Uzbekistan and Kyrgyzstan so far (places, food, weddings) and tells them about her own wedding in Andijan fifty years ago. Use the -ган past (борганмисиз?, еганман).",
+    goals: ["Say a place you have or haven't been", "Say a food you have tried", "Ask Buvi about her past"],
+    level: "A2",
+  },
+  skills: {
+    who: "Dilnoza, a friend and teacher, who is helping Aziz organise his wedding",
+    where: "Dilnoza's school staff room in Osh after classes. She is finding out what the learner can do to help at Aziz's wedding: cooking, driving, singing, dancing or carrying things. Use -а олмоқ (can) and -а олмайман (can't).",
+    goals: ["Say something you can do", "Say something you can't do", "Offer to help, or ask her to teach you"],
+    level: "A2",
+  },
+  doctor: {
+    who: "Dilnoza, a calm doctor at a small clinic",
+    where: "A small clinic in Osh. The learner has a cold: a sore throat, a cough, maybe a fever. She asks what hurts and since when, then gives simple advice (rest, warm tea with honey, plenty of water, come back if it gets worse). She never names a real medicine or a dose; for anything that sounds serious she says to go to hospital.",
+    goals: ["Say what hurts and since when", "Answer a question about fever or cough", "Understand her advice and thank her"],
+    level: "A2",
+  },
 };
 
 const SYSTEM = `You play a character in a language-learning app, so an adult beginner (CEFR A1, or A2 when the scene says so) can practice everyday Uzbek.

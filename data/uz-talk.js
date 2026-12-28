@@ -23,4 +23,9 @@ export const TALKS = [
   { id: 'iftar', title: 'An iftar invitation', blurb: "It's Ramadan. Your neighbour's grandmother invites you to break the fast.", sp: 'buvi', unit: 'uzu11', open: 'uzs_iftorlikka_keling', goals: ['Accept her invitation kindly', "Ask when to come, or say when you'll come", 'Give a Ramadan greeting'] },
   // A2 units (data/uz-a2.js). Same rules; the talk helper marks these scenes level A2.
   { id: 'home', title: 'A room to rent', blurb: "Buvi has a free room in her courtyard. Find out if it's right for you.", sp: 'buvi', unit: 'uza1', open: 'uas_xona_bosh', goals: ["Say what you're looking for", 'Ask about the rent or the room', 'Ask about a house rule, or agree to rent it'] },
+
+  { id: 'phone', title: 'A call from Aziz', blurb: 'Aziz is phoning with big news. The line is a little bad.', sp: 'aziz', unit: 'uza2', open: 'uas_katta_yangilik', goals: ['Answer the phone and greet him', 'Congratulate him or ask about the wedding', 'Say whether you can come, or offer to help'] },
+  { id: 'past', title: "Buvi's questions", blurb: 'Over tea, Buvi asks what you have done since you came.', sp: 'buvi', unit: 'uza3', open: 'uas_ozbek_toyini_korganmisiz', goals: ["Say a place you have or haven't been", 'Say a food you have tried', 'Ask Buvi about her past'] },
+  { id: 'skills', title: 'What can you do?', blurb: 'Dilnoza is finding jobs for everyone at the wedding.', sp: 'dilnoza', unit: 'uza4', open: 'uas_raqs_tusha_olasizmi', goals: ['Say something you can do', "Say something you can't do", 'Offer to help, or ask her to teach you'] },
+  { id: 'doctor', title: 'At the clinic', blurb: "You've caught a cold. The doctor wants to know more.", sp: 'dilnoza', unit: 'uza5', open: 'uas_qayeringiz_ogriyapti', goals: ['Say what hurts and since when', 'Answer a question about fever or cough', 'Understand her advice and thank her'] },
 ];
