@@ -783,6 +783,7 @@ export const STORIES = {
         d: {
           lines: [
             l('buvi', 'Менинг ҳовлимда хона бўш.', 'my|in my courtyard|room|free', "There's a free room in my courtyard."),
+            l('aziz', 'Ўшда баъзан ижара долларда бўлади.', 'in Osh|sometimes|rent|in dollars|happens', 'In Osh, rent is sometimes in dollars.'),
             l('buvi', 'Ойига юз доллар. Кўрасизми?', 'a month|hundred|dollars|will you see?', 'A hundred dollars a month. Would you like to see it?'),
           ],
           say: [
