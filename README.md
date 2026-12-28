@@ -1,6 +1,6 @@
 # Katha (කතා) — learn spoken Sinhala, Spanish, Uzbek, Tamil and Swahili
 
-A Duolingo-style app for **everyday spoken Sinhala**, **Latin American Spanish**, **Uzbek** (in Cyrillic), **Sri Lankan Tamil** and **Kenyan Swahili**, aiming at CEFR **A1**.
+A Duolingo-style app for **everyday spoken Sinhala**, **Latin American Spanish**, **Uzbek** (in Cyrillic), **Sri Lankan Tamil** and **Kenyan Swahili**, aiming at CEFR **A1**, with Uzbek now continuing into **A2**.
 It's an installable web app (PWA) that runs offline, is hosted free on GitHub Pages,
 and can sync your progress across devices through a free Supabase project.
 
@@ -14,6 +14,13 @@ and can sync your progress across devices through a free Supabase project.
   - Uzbek has the fullest A1: those 10 units plus At home, Shopping & clothes, Around town, Describing, Work & free
     time, Making plans, Dates & celebrations, What happened? (the past tense) and Islam around you. About 390 words and
     phrases, 345 sentences and 19 stories.
+    **Uzbek A2** (`data/uz-a2.js`, Units 20–35) follows one story through a year in Osh: John rents a room, Aziz gets
+    married, and the friends travel to Andijan. It teaches -иш керак and мумкин, polite requests, the -ган past,
+    -а олмоқ (can), advice, чунки and -иш учун, -дан олдин / -гандан кейин, comparison and энг, -са (if), -иб,
+    -ган + noun, reported speech with деб, telling a story, sharing your faith simply, encouraging a friend, and plans
+    (about 315 words and phrases, 325 sentences, 16 stories and 16 conversations). The path shows A1 and A2 as
+    sections, and **Test into A2** is a 16-question test spread across all of A1. Like A1, the sentences were written
+    with AI and checked against published grammar, but no native speaker has reviewed them.
   - Sinhala covers A1 in 12 units: Time & days, At home, Health & help, and Past & plans complete it. Its coming-soon
     units are now A2.
   - Tamil teaches everyday spoken **Sri Lankan** Tamil (the way people talk in Jaffna), in 12 A1 units plus
@@ -44,6 +51,11 @@ and can sync your progress across devices through a free Supabase project.
     Dilnoza, Aziz and an Uzbek family for Uzbek; Kavitha, Ravi, Ammamma (grandmother) and their Muslim neighbour Fathima for Tamil;
     Neema, Baraka, Nyanya and Babu (grandparents) and Mama Neema for Swahili.
 - **Course path**: units of lessons, treasure chests, a story and a unit review per unit, plus a guidebook (tips + key phrases) for each unit.
+- **Playable stories** (`js/story.js`, a story with `play` instead of `lines`): you speak as John. Pick a reply, or
+  build it from tiles. What you choose changes what happens, and there are at least two endings. A reply that doesn't
+  fit gets the other character's "Тушунмадим" and another try. Words you say go to review. Endings found are kept as
+  claims (`end:<story>:<ending>`). Unit 20's story is the first one; the content check makes sure every branch
+  reaches an ending and every line has a voice.
 - **Find my level / Jump here?** (modelled on Duolingo): an adaptive placement test when you start a course (two right
   answers move up a unit, two misses stop it), and a 12-question test on the first lesson of any locked unit (3 lives).
   Skipped lessons are marked done but replay like new; skipped chests pay no gems; skipped words go into review, due now,
@@ -54,18 +66,19 @@ and can sync your progress across devices through a free Supabase project.
 - **Exercises**: new-word cards, picture choice, meaning choice, match pairs, translate with word tiles (or type),
   build Sinhala sentences from tiles, listen-and-tap, fill in the blank, write it (romanized typing is fine), and speak (record and compare).
   Tap any Sinhala word for its meaning.
-- **The varied mix** (Uzbek so far; `mix: true` in `data/course.js`): nine more exercise types. Hear a word and tap its picture,
-  spell it from letter tiles, find the one wrong word in a sentence, hear a sentence and fill the gap, memory cards, quick true or
+- **The varied mix** (Uzbek so far; `mix: true` in `data/course.js`): more exercise types. Hear a word and tap its picture,
+  build a short sentence that uses a word you know, find the one wrong word in a sentence, hear a sentence and fill the gap, memory cards, quick true or
   false, choose a reply, finish the word with the right ending, and put a story back in order. `js/session.js` always deals the
-  type used least so far, so lessons don't repeat themselves. The screens are in `js/games.js`. The replies (`CHATS`) and word
+  type used least so far, so lessons don't repeat themselves. The screens are in `js/games.js`. (Spelling a word from letter tiles was dropped in
+  December 2026 because learners found it frustrating; its screen is still in `games.js` but nothing deals it.) The replies (`CHATS`) and word
   endings (`ENDINGS`) are in `data/uz-extra.js` and only use sentences and words the course already teaches, so they need no new audio.
 - **Uzbek scenes**: every unit has its own animated picture (`js/uz-scenes.js`).
 - **Letters**: a script trainer covering vowels, consonants and vowel signs, with strength bars per letter.
 - **Practice**: spaced-repetition review of your weakest words, a mistakes review, listening practice, and a word list with strength meters.
 - **Review scheduling** (`js/srs.js`): the FSRS-5 model with its published default weights. Each word has a stability (days until
-  recall drops to 90%) and a difficulty. Picking a word from choices counts as weaker evidence than producing it (typing, building,
-  spelling), and a brand-new word starts short however you did. Cards saved by older versions carry on where they were.
-- **Adaptive lessons** (`js/session.js`): words you know well are checked by spelling, typing or picking their picture by ear
+  recall drops to 90%) and a difficulty. Picking a word from choices counts as weaker evidence than producing it (typing or
+  building), and a brand-new word starts short however you did. Cards saved by older versions carry on where they were.
+- **Adaptive lessons** (`js/session.js`): words you know well are checked by building a sentence with them, typing or picking their picture by ear
   instead of from a list; older words mixed into lessons and reviews are the ones you're most likely forgetting; and the
   exercise dealer leans toward the kinds of exercise you've been getting wrong lately (`state.types`, kept per course).
 - **Motivation**: XP, daily goal, streaks (with streak freezes and milestone gifts), hearts, gems, daily quests and a daily chest,
@@ -94,6 +107,7 @@ js/                                       app code — no framework, no build st
   config.js    ← your Supabase URL and key go here
 data/course.js                            the list of courses; the app reads the current one through it
 data/si.js, es.js, uz.js, ta.js, sw.js   each course's content (words, sentences, stories, units)
+data/uz-a2.js                            Uzbek A2 units (merged with uz.js in data/course.js)
 data/letters.js, uz-letters.js, ta-letters.js   letters trainers (Sinhala, Uzbek Cyrillic, Tamil)
 data/uz-extra.js                          conversation replies and word endings for the Uzbek course
 js/lang.js                                small helpers for script/language differences between courses

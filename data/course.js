@@ -10,6 +10,7 @@ import * as siLetters from './letters.js';
 import * as uzLetters from './uz-letters.js';
 import * as taLetters from './ta-letters.js';
 import * as uzExtra from './uz-extra.js';
+import * as uzA2 from './uz-a2.js';
 import { TALKS as uzTalks } from './uz-talk.js';
 import { uzLatin } from '../js/translit.js';
 
@@ -29,6 +30,9 @@ export const COURSES = {
   },
   uz: {
     ...uz, ...uzLetters, ...uzExtra, id: 'uz',
+    // A1 (data/uz.js) and A2 (data/uz-a2.js) are one course; units carry `level` ('A1' when it's missing).
+    LEX: { ...uz.LEX, ...uzA2.LEX }, SENT: { ...uz.SENT, ...uzA2.SENT }, STORIES: { ...uz.STORIES, ...uzA2.STORIES },
+    UNITS: [...uz.UNITS, ...uzA2.UNITS], COMING: uzA2.COMING,
     // The varied lesson mix (js/session.js): more exercise types, using CHATS and ENDINGS from data/uz-extra.js.
     mix: true, TALKS: uzTalks, faces: ['dilnoza', 'ona', 'qiz', 'aliya'],
     name: 'Uzbek', native: 'Ўзбекча', lang: 'uz-Cyrl', speechLang: 'uz-UZ', script: 'cyrillic',

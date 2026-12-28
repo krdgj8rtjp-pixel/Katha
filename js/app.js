@@ -14,7 +14,7 @@ import { badge } from './badges.js';
 import { pic } from './pics.js';
 import { esc, plural, fmtDuration } from './util.js';
 import { strength } from './srs.js';
-import { buildLesson, buildUnitReview, buildPractice, MISTAKES_PER_SESSION, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, caps, item, sent, nodeById } from './session.js';
+import { buildLesson, buildUnitReview, buildPractice, MISTAKES_PER_SESSION, buildLetters, buildJumpTest, buildPlacement, JUMP_QUESTIONS, JUMP_LIVES, jumpQuestions, caps, item, sent, nodeById } from './session.js';
 import { runSession } from './player.js';
 import { runStory } from './story.js';
 import { runTalk } from './talk.js';
@@ -180,6 +180,7 @@ function learnTab() {
   let gi = 0;
   const curUnit = nodes[cur]?.unitIndex ?? UNITS.length;
   UNITS.forEach((u, ui) => {
+    html += levelHead(ui, curUnit);
     const unitNodes = nodes.filter(n => n.unitIndex === ui);
     const unitDone = unitNodes.every(S.nodeDone);
     html += `<section class="unit" style="--u:${u.color}">
@@ -206,14 +207,29 @@ function learnTab() {
       <div><div class="unit-k">Unit ${UNITS.length + ci + 1} · Coming soon</div><h2>${esc(c.title)}</h2><p>${esc(c.desc)}</p></div>${ICONS.lock}</div></section>`;
   });
   const nextIsA2 = COMING.length && COMING.every(c => /\(A2\)/.test(c.desc));
+  const top = levelOf(UNITS[UNITS.length - 1]);
   html += `<div class="path-end">${mascot('happy', 80)}<p>${nextIsA2
     ? `Units 1–${UNITS.length} cover the whole A1 course. A2 units will appear here as they're written.`
-    : `Units ${UNITS.length + 1}–${UNITS.length + COMING.length} complete the A1 course. New units will appear here as they're written.`}</p></div>`;
+    : COMING.length ? `Units ${UNITS.length + 1}–${UNITS.length + COMING.length} complete the A1 course. New units will appear here as they're written.`
+    : `That's the end of ${top}${top === 'A1' ? '' : ` (Units ${levelRange(top)})`}. New units will appear here as they're written.`}</p></div>`;
   return html + '</div>' + (signInNudge() || installNudge());
+}
+// Levels: a unit's `level` ('A1' if it has none). A course with more than one level shows a heading where each
+// level starts, and a level after the first can be tested into (the "Jump here?" test, on the whole level before).
+const levelOf = (u) => u?.level || 'A1';
+const LEVEL_BLURB = { A1: 'Beginner: everyday words and simple sentences', A2: 'Elementary: past and future, reasons, plans and stories' };
+function levelRange(lv) { const ix = UNITS.map((u, i) => (levelOf(u) === lv ? i : -1)).filter(i => i >= 0); return `${ix[0] + 1}–${ix.at(-1) + 1}`; }
+export const levelStart = (ui) => ui > 0 && levelOf(UNITS[ui]) !== levelOf(UNITS[ui - 1]);
+function levelHead(ui, curUnit) {
+  if (!UNITS.some(u => u.level && u.level !== 'A1')) return '';
+  if (ui > 0 && !levelStart(ui)) return '';
+  const lv = levelOf(UNITS[ui]);
+  const test = ui > 0 && curUnit < ui ? `<button class="btn primary jump-level" data-jump="${ui}">Test into ${lv}</button>` : '';
+  return `<div class="level-head"><h2><span class="level-tag">${lv}</span>Units ${levelRange(lv)}</h2><p>${esc(LEVEL_BLURB[lv] || '')}</p>${test}</div>`;
 }
 function nodeTitle(n) {
   if (n.type === 'chest') return 'Treasure chest';
-  if (n.type === 'story') return 'Story: ' + STORIES[n.id].title;
+  if (n.type === 'story') return (STORIES[n.id].play ? 'Play: ' : 'Story: ') + STORIES[n.id].title;
   if (n.type === 'review') return `Unit ${n.unitIndex + 1} review`;
   if (n.type === 'talk') return 'Conversation: ' + n.talk.title;
   return n.title;
@@ -234,6 +250,8 @@ function mountLearn() {
     justDone = null;
   }
   app.querySelector('.path').addEventListener('click', async (e) => {
+    const jl = e.target.closest('.jump-level');
+    if (jl) { e.stopPropagation(); return go(`jump/${jl.dataset.jump}`); }
     const b = e.target.closest('button.node, .jump-bubble'); if (!b) return;
     e.stopPropagation();
     const idx = nodes.findIndex(n => n.id === b.dataset.node);
@@ -250,7 +268,10 @@ function mountLearn() {
     if (locked && n.index === 0 && n.unitIndex > 0) {
       const pop = document.createElement('div');
       pop.className = 'node-pop jump';
-      pop.innerHTML = `<h3>Jump to Unit ${n.unitIndex + 1}?</h3><p>Pass a ${JUMP_QUESTIONS}-question test on ${unitRange(n.unitIndex)} to skip ahead. You can make ${JUMP_LIVES - 1} mistakes.</p>
+      pop.innerHTML = levelStart(n.unitIndex)
+        ? `<h3>Test into ${levelOf(n.unit)}?</h3><p>Pass a ${jumpQuestions(n.unitIndex)}-question test on all of ${levelOf(UNITS[n.unitIndex - 1])} (${unitRange(n.unitIndex)}) to start ${levelOf(n.unit)}. You can make ${JUMP_LIVES - 1} mistakes.</p>
+        <button class="btn primary wide">Take the test</button>`
+        : `<h3>Jump to Unit ${n.unitIndex + 1}?</h3><p>Pass a ${JUMP_QUESTIONS}-question test on ${unitRange(n.unitIndex)} to skip ahead. You can make ${JUMP_LIVES - 1} mistakes.</p>
         <button class="btn primary wide">Take the test</button>`;
       wrap.appendChild(pop);
       requestAnimationFrame(() => pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
@@ -1112,10 +1133,11 @@ function currentUnitIndex() { const n = S.pathNodes()[S.currentNodeIndex()]; ret
 async function startJump(target) {
   if (!(target >= 1 && target < UNITS.length) || target <= currentUnitIndex()) return go('learn');
   const u = UNITS[target];
+  const lvl = levelStart(target), lv = levelOf(u), prev = levelOf(UNITS[target - 1]);
   const v = await testIntro({
-    art: unitHero(u.id), meta: `Unit ${target + 1} · ${u.title}`, title: `Jump to Unit ${target + 1}?`,
-    sub: `Pass a short test on ${unitRange(target)} and everything before ${u.title} unlocks.`,
-    points: [[ICONS.target, `${JUMP_QUESTIONS} questions, mostly building sentences and typing`], [ICONS.heart, `You can make ${JUMP_LIVES - 1} mistakes — the ${JUMP_LIVES === 3 ? 'third' : 'last'} ends the test. Your hearts are safe.`], [ICONS.words, 'Skipped words come back in Practice, and you can replay any skipped lesson.']],
+    art: unitHero(u.id), meta: `Unit ${target + 1} · ${u.title}`, title: lvl ? `Test into ${lv}?` : `Jump to Unit ${target + 1}?`,
+    sub: lvl ? `A test on all of ${prev} (${unitRange(target)}). Pass it and ${lv} opens at ${u.title}.` : `Pass a short test on ${unitRange(target)} and everything before ${u.title} unlocks.`,
+    points: [[ICONS.target, `${jumpQuestions(target)} questions, mostly building sentences and typing`], [ICONS.heart, `You can make ${JUMP_LIVES - 1} mistakes — the ${JUMP_LIVES === 3 ? 'third' : 'last'} ends the test. Your hearts are safe.`], [ICONS.words, 'Skipped words come back in Practice, and you can replay any skipped lesson.']],
     go: 'Start the test', alt: 'Not now',
   });
   if (v !== 'go') return go('learn');
@@ -1138,11 +1160,12 @@ function finishTest(r) {
   if (r.test === 'jump') {
     if (r.failed) {
       r.xp = 5; r.bonus = 0; r.resTitle = 'Not quite this time';
-      r.resSub = `That was ${JUMP_LIVES} mistakes, so Unit ${r.target + 1} stays locked for now. Keep going where you are — you can try the jump again anytime.`;
+      r.resSub = levelStart(r.target) ? `That was ${JUMP_LIVES} mistakes, so ${levelOf(UNITS[r.target])} stays locked for now. Keep going where you are — you can take the test again anytime.`
+        : `That was ${JUMP_LIVES} mistakes, so Unit ${r.target + 1} stays locked for now. Keep going where you are — you can try the jump again anytime.`;
       return finishSession(r, 'learn');
     }
     S.skipToUnit(r.target);
-    r.resTitle = `You jumped to Unit ${r.target + 1}!`;
+    r.resTitle = levelStart(r.target) ? `Welcome to ${levelOf(UNITS[r.target])}!` : `You jumped to Unit ${r.target + 1}!`;
     r.resSub = `${UNITS[r.target].title} is open. Words from the lessons you skipped will come back in Practice.`;
     return finishSession(r, 'learn');
   }
