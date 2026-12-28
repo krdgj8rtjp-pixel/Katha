@@ -174,6 +174,31 @@ const SCENES: Record<string, Scene> = {
     goals: ["Say what will happen if it rains, or if it doesn't", "Offer to help, with an \"if\"", "Choose between two options (ёки)"],
     level: "A2",
   },
+
+  help: {
+    who: "Buvi, Aziz's grandmother, busy in the courtyard kitchen",
+    where: "Before dawn in Aziz's family courtyard in Osh, on the morning of the wedding plov. The men cook plov in a huge қозон; Buvi gives everyone jobs: washing and chopping carrots, washing rice, setting out tea bowls and chairs. Use -иб (do this and then…), -иб беринг and -иб қўйинг.",
+    goals: ["Ask what to do", "Say what you've done (-иб қўйдим)", "Ask her to show you how, or offer more help"],
+    level: "A2",
+  },
+  toast: {
+    who: "Aziz, the groom, at his own wedding",
+    where: "Aziz and Malika's wedding in a wedding hall in Osh, with music, dancing and plov. Aziz comes to the learner's table, delighted. He asks if they are enjoying it and invites them to say a few words for the couple. Use wishes with -син and бўлинглар, and -ган + noun (оқ кўйлак кийган қиз).",
+    goals: ["Congratulate the couple", "Make a wish for them (-син or бўлинглар)", "Say something about the wedding"],
+    level: "A2",
+  },
+  news: {
+    who: "Buvi, Aziz's grandmother, who missed part of the wedding and wants all the news",
+    where: "Buvi's courtyard in Osh, the day after Aziz and Malika's wedding. She asks the learner who came, who said what, and how the toast went, and passes on Malika's greetings. Use деди, деб сўради and деяпти.",
+    goals: ["Say who said what (деди)", "Say what someone asked (деб сўради)", "Pass on a greeting or a message"],
+    level: "A2",
+  },
+  story: {
+    who: "Dilnoza, a friend who loves a good story",
+    where: "A teahouse in Osh. Dilnoza asks the learner to tell her about something that happened to them: a trip, a mix-up, a surprise. She reacts, asks what happened next, and how it ended. Use the past -ди, -ганда, кейин, тўсатдан and охирида.",
+    goals: ["Start a story (бир куни…)", "Say what happened, in order", "Say how you felt, and how it ended"],
+    level: "A2",
+  },
 };
 
 const SYSTEM = `You play a character in a language-learning app, so an adult beginner (CEFR A1, or A2 when the scene says so) can practice everyday Uzbek.
