@@ -30,6 +30,7 @@ export function blank() {
     profile: { name: '', goal: 20, created: Date.now(), onboarded: false, u: 0, avatar: 'aliya', course: 'si',
       settings: { sound: true, roman: true, hearts: true, listening: true, speaking: true, speechCheck: true } },
     lessons: {}, srs: {}, letters: {},
+    types: {}, // how you do on each kind of exercise: { '<course>:<type>': { ok, n, last } } (decaying counts)
     misses: {}, // what you got wrong: { key: { n, at, ok, last } } (see activeMisses)
     log: {}, claims: {}, purchases: {}, frozen: {}, boosts: {},
     hearts: { n: MAX_HEARTS, ts: Date.now(), u: 0 },
@@ -42,7 +43,7 @@ function fill(s) {
   const out = { ...b, ...s };
   out.profile = { ...b.profile, ...(s.profile || {}) };
   out.profile.settings = { ...b.profile.settings, ...((s.profile || {}).settings || {}) };
-  for (const k of ['lessons', 'srs', 'letters', 'misses', 'log', 'claims', 'purchases', 'frozen', 'boosts']) out[k] = out[k] || {};
+  for (const k of ['lessons', 'srs', 'letters', 'types', 'misses', 'log', 'claims', 'purchases', 'frozen', 'boosts']) out[k] = out[k] || {};
   out.hearts = out.hearts || b.hearts;
   // Progress saved before "My mistakes" existed: start the list from words that were missed and are still weak.
   if (!out.missesOn) {
@@ -274,14 +275,32 @@ export function lettersMastered() { return Object.values(state.letters).filter(c
 export function storiesDone() { return Object.keys(state.lessons).filter(id => id.startsWith('st_') && state.lessons[id].done && !state.lessons[id].skipped).length; }
 export function sumLog(f) { let n = 0; for (const dev of Object.values(state.log)) for (const d of Object.values(dev)) n += d[f] || 0; return n; }
 
+// The unit's path with its conversation (if the course has one for it) placed just before the unit review.
+export const talkNodeId = (t) => 'tk_' + t.id;
+export function unitPath(u) {
+  const talks = (COURSE.TALKS || []).filter(t => t.unit === u.id).map(t => ({ type: 'talk', id: talkNodeId(t), talk: t }));
+  if (!talks.length) return u.path;
+  const r = u.path.findIndex(n => n.type === 'review');
+  return r < 0 ? [...u.path, ...talks] : [...u.path.slice(0, r), ...talks, ...u.path.slice(r)];
+}
 // Flat ordered list of path nodes across units.
 export function pathNodes() {
   const out = [];
-  UNITS.forEach((u, ui) => u.path.forEach((n, i) => out.push({ ...n, unit: u, unitIndex: ui, index: i })));
+  UNITS.forEach((u, ui) => unitPath(u).forEach((n, i) => out.push({ ...n, unit: u, unitIndex: ui, index: i })));
   return out;
 }
-export function nodeDone(n) { return n.type === 'chest' ? !!(state.claims['chest:' + n.id] || state.claims['skip:' + n.id]) : lessonDone(n.id); }
-export const nodeSkipped = (n) => (n.type === 'chest' ? !state.claims['chest:' + n.id] && !!state.claims['skip:' + n.id] : !!state.lessons[n.id]?.skipped);
+// A conversation needs a connection and an account, so it never blocks the path: it counts as passed once it's
+// done, skipped, or the unit review after it is done (which also covers units finished before conversations
+// joined the path, and units unlocked by a test).
+const talkPassed = (n) => !!state.claims['skip:' + n.id] || n.unit.path.some(x => x.type === 'review' && lessonDone(x.id));
+export function nodeDone(n) {
+  if (n.type === 'chest') return !!(state.claims['chest:' + n.id] || state.claims['skip:' + n.id]);
+  if (n.type === 'talk') return lessonDone(n.id) || talkPassed(n);
+  return lessonDone(n.id);
+}
+export const nodeSkipped = (n) => (n.type === 'chest' ? !state.claims['chest:' + n.id] && !!state.claims['skip:' + n.id]
+  : n.type === 'talk' ? !lessonDone(n.id) && talkPassed(n) : !!state.lessons[n.id]?.skipped);
+export function skipTalk(n) { if (!state.claims['skip:' + n.id]) { state.claims['skip:' + n.id] = Date.now(); save(); } }
 // Skipping ahead (placement test or "Jump here?"): everything before unit `ui` counts as done, but
 // skipped chests pay no gems, skipped lessons replay like new, and the words go into review, due now.
 export function skipToUnit(ui, now = Date.now()) {
@@ -311,7 +330,7 @@ export function recordSession(r) {
   const now = Date.now();
   const d = myDay();
   d.xp = (d.xp || 0) + r.xp;
-  if (['lesson', 'review', 'story'].includes(r.kind)) d.lessons = (d.lessons || 0) + 1;
+  if (['lesson', 'review', 'story', 'talk'].includes(r.kind)) d.lessons = (d.lessons || 0) + 1;
   if (r.kind === 'story') d.stories = (d.stories || 0) + 1;
   if (r.kind === 'practice') d.practice = (d.practice || 0) + 1;
   if (r.kind === 'letters') d.letters = (d.letters || 0) + 1;
@@ -326,6 +345,11 @@ export function recordSession(r) {
   }
   for (const [id, good] of Object.entries(r.items || {})) state.srs[id] = review(state.srs[id], good, now);
   for (const [ch, good] of Object.entries(r.letters || {})) state.letters[ch] = review(state.letters[ch], good, now);
+  for (const [type, [ok, n]] of Object.entries(r.types || {})) {
+    const k = `${COURSE.id}:${type}`, t = state.types[k] || { ok: 0, n: 0 };
+    const keep = Math.pow(TYPE_DECAY, n); // older results count for less, so this follows how you're doing lately
+    state.types[k] = { ok: t.ok * keep + ok, n: t.n * keep + n, last: now };
+  }
   recordMisses(r.missed || [], r.hits || [], now);
   for (const s of r.said || []) Object.assign(state.misses[s.key], { si: s.si, en: s.en }); // corrections carry their own text
   if (r.kind === 'review' && r.nodeId) state.claims['unit:' + r.nodeId] = state.claims['unit:' + r.nodeId] || now;
@@ -391,6 +415,13 @@ export function achievementLevel(a) {
   return { level: lvl, value: v, next, max: lvl >= a.tiers.length };
 }
 
+// ---------- exercise types: recent accuracy per kind of exercise in this course (null until there's enough to go on)
+const TYPE_DECAY = 0.9;
+export function typeAccuracy(type) {
+  const t = state.types[`${COURSE.id}:${type}`];
+  return t && t.n >= 3 ? t.ok / t.n : null;
+}
+
 export function learnedItemIds() { return Object.keys(state.srs).filter(id => LEX[id]); }
 export function weakestItems(n = 8, now = Date.now()) {
   return learnedItemIds().map(id => ({ id, r: recall(state.srs[id], now) })).sort((a, b) => a.r - b.r).slice(0, n).map(x => x.id);
@@ -428,7 +459,7 @@ export function merge(a, b) {
     if (!x || !y) { out.lessons[id] = x || y; continue; }
     out.lessons[id] = { done: Math.max(x.done, y.done), best: Math.max(x.best || 0, y.best || 0), first: Math.min(x.first || Infinity, y.first || Infinity), last: Math.max(x.last || 0, y.last || 0), ...(x.skipped && y.skipped ? { skipped: true } : {}) };
   }
-  for (const k of ['srs', 'letters', 'misses']) {
+  for (const k of ['srs', 'letters', 'types', 'misses']) {
     for (const id of new Set([...Object.keys(a[k]), ...Object.keys(b[k])])) {
       const x = a[k][id], y = b[k][id];
       out[k][id] = !x ? y : !y ? x : (y.last > x.last ? y : x);

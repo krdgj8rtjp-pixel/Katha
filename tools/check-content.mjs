@@ -1,4 +1,5 @@
 // Validates course data: references, gloss alignment, romanization. Run: node tools/check-content.mjs
+import { readFileSync } from 'node:fs';
 import { COURSES } from '../data/course.js';
 import { hasPic } from '../js/pics.js';
 import { ALL_LETTERS } from '../data/letters.js';
@@ -75,6 +76,26 @@ for (const C of Object.values(COURSES)) {
       if (w.wrong.includes(w.end) || w.wrong.length < 2) err(tag + `ENDINGS ${w.stem}+${w.end}: needs two different wrong endings`);
     }
     console.log(`${C.name} extras: ${C.CHATS.length} conversation replies, ${C.ENDINGS.length} word endings`);
+  }
+  // Conversations: each opens with a course sentence in the character's own voice, belongs to a real unit, and
+  // matches a scene in the talk helper (same id and goals), which is what the character is actually told.
+  if (C.TALKS) {
+    const helper = readFileSync(new URL('../supabase/functions/talk/index.ts', import.meta.url), 'utf8');
+    const seen = new Set();
+    for (const t of C.TALKS) {
+      const at = tag + `TALKS ${t.id}: `;
+      if (seen.has(t.id)) err(at + 'id used twice'); seen.add(t.id);
+      own('node', 'tk_' + t.id);
+      if (!UNITS.some(u => u.id === t.unit)) err(at + `no unit ${t.unit}`);
+      if (!SPEAKERS[t.sp]) err(at + `unknown speaker ${t.sp}`);
+      const o = SENT[t.open];
+      if (!o) err(at + `missing opening SENT ${t.open}`);
+      else if (SPEAKERS[t.sp] && (o.speaker ? SPEAKERS[o.speaker].voice : C.DEFAULT_VOICE) !== SPEAKERS[t.sp].voice) err(at + `${t.open} isn't recorded in ${t.sp}'s voice`);
+      const m = helper.match(new RegExp(`\\n  ${t.id}: \\{[\\s\\S]*?goals: (\\[.*?\\]),\\n`));
+      if (!m) err(at + 'no matching scene in supabase/functions/talk/index.ts');
+      else if (JSON.stringify(JSON.parse(m[1])) !== JSON.stringify(t.goals)) err(at + 'goals differ from the talk helper');
+    }
+    console.log(`${C.name} conversations: ${C.TALKS.length}`);
   }
   const words = Object.keys(LEX).length, sents = Object.keys(SENT).length;
   console.log(`${C.name}: ${words} words/chunks, ${sents} sentences, ${Object.keys(STORIES).length} stories${C.ALL_LETTERS ? `, ${C.ALL_LETTERS.length} letters` : ''}`);

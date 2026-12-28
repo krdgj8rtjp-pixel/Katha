@@ -170,6 +170,7 @@ function nodeIcon(n, done) {
   if (n.type === 'chest') return done ? ICONS.chestOpen : ICONS.chest;
   if (n.type === 'story') return ICONS.book;
   if (n.type === 'review') return ICONS.trophy;
+  if (n.type === 'talk') return ICONS.chat;
   return done ? ICONS.check : ICONS.star;
 }
 function learnTab() {
@@ -214,6 +215,7 @@ function nodeTitle(n) {
   if (n.type === 'chest') return 'Treasure chest';
   if (n.type === 'story') return 'Story: ' + STORIES[n.id].title;
   if (n.type === 'review') return `Unit ${n.unitIndex + 1} review`;
+  if (n.type === 'talk') return 'Conversation: ' + n.talk.title;
   return n.title;
 }
 function closePops() { app.querySelectorAll('.node-pop').forEach(p => p.remove()); }
@@ -255,6 +257,7 @@ function mountLearn() {
       pop.querySelector('button').addEventListener('click', () => { closePops(); go(`jump/${n.unitIndex}`); });
       return;
     }
+    if (n.type === 'talk' && !locked) return talkPop(n, wrap, done);
     const lessonsInUnit = n.unit.path.filter(x => x.type === 'lesson');
     let sub = '';
     if (n.type === 'lesson') sub = `Lesson ${lessonsInUnit.findIndex(x => x.id === n.id) + 1} of ${lessonsInUnit.length}`;
@@ -271,6 +274,27 @@ function mountLearn() {
     wrap.appendChild(pop);
     requestAnimationFrame(() => pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     pop.querySelector('button')?.addEventListener('click', () => { closePops(); go(`lesson/${n.id}`); });
+  });
+}
+
+// A conversation on the path: it needs an account and a connection, so it can always be skipped.
+function talkPop(n, wrap, done) {
+  const t = n.talk, played = S.lessonDone(n.id), signedIn = !!sync.user();
+  const pop = document.createElement('div');
+  pop.className = 'node-pop talk-pop';
+  pop.innerHTML = `<h3>${esc(nodeTitle(n))}</h3><p>${esc(t.blurb)}</p>
+    <ul class="tp-goals">${t.goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+    ${signedIn ? `<button class="btn ${played ? '' : 'primary'} wide tp-go">${played ? 'Talk again' : 'Start'} · up to 20 XP</button>`
+      : `<p class="tp-note">Conversations need a free Katha account and a connection.</p><button class="btn primary wide tp-signin">Sign in</button>`}
+    ${done ? '' : '<button class="link-btn tp-skip">Skip for now</button>'}`;
+  wrap.appendChild(pop);
+  requestAnimationFrame(() => pop.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  pop.querySelector('.tp-go')?.addEventListener('click', () => { closePops(); go(`lesson/${n.id}`); });
+  pop.querySelector('.tp-signin')?.addEventListener('click', () => { closePops(); openSignIn('talk'); });
+  pop.querySelector('.tp-skip')?.addEventListener('click', () => {
+    closePops(); S.skipTalk(n); sync.syncSoon();
+    toast('Skipped. It stays on the path, so you can come back to it any time.');
+    renderTab('learn');
   });
 }
 
@@ -1021,6 +1045,11 @@ async function startNode(id) {
     return runStory(id, { host, onQuit: () => go('learn'), onComplete: (r) => finishSession(r, 'learn') });
   }
   if (n.type === 'chest') return go('learn');
+  if (n.type === 'talk') {
+    if (!sync.user()) return go('learn');
+    talking = runTalk(n.talk, { host: stage(), nodeId: n.id, onQuit: () => go('learn'), onComplete: (r) => finishSession(r, 'learn') });
+    return;
+  }
   if (await needHeartsFirst()) return;
   if (!(await lessonIntro(n))) return;
   const session = n.type === 'review' ? buildUnitReview(n) : buildLesson(n);
@@ -1168,7 +1197,7 @@ async function finishSession(r, back) {
   const goalNow = S.dayTotals().xp >= (state.profile.goal || 20);
   sync.syncSoon(500);
   const unit = r.nodeId ? UNITS.find(u => u.path.some(x => x.id === r.nodeId)) : null;
-  const titles = { lesson: 'Lesson complete!', review: 'Unit review complete!', story: 'Story complete!', practice: 'Practice complete!', letters: 'Letters practiced!' };
+  const titles = { lesson: 'Lesson complete!', review: 'Unit review complete!', story: 'Story complete!', talk: 'Conversation complete!', practice: 'Practice complete!', letters: 'Letters practiced!' };
   const title = r.resTitle || (unitDone && unit ? `Unit ${UNITS.indexOf(unit) + 1} complete!` : (titles[r.kind] || 'Complete!'));
   const cast = unit ? [...new Set(['aliya', ...Object.values(STORIES[`st_${unit.id}`]?.lines || []).map(l => l.sp).filter(Boolean)])].slice(0, 3) : [];
   const art = r.failed ? `<div class="res-art">${character('aliya', { size: 150, mood: 'sad' })}</div>` : unitDone

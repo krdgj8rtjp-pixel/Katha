@@ -14,7 +14,8 @@ import { ro, L } from './lang.js';
 const MAX_MINE = 12; // the helper stops there too
 const lineKey = (si) => `said:${COURSE.id}:${si}`;
 
-export function runTalk(t, { host, onQuit, onComplete }) {
+// From the Practice tab it's a practice session; on the path (`nodeId`) finishing it completes that path node.
+export function runTalk(t, { host, onQuit, onComplete, nodeId = null }) {
   const sp = SPEAKERS[t.sp], open = SENT[t.open];
   const lines = [{ me: false, text: open.si }];
   const met = new Set(), said = [];
@@ -79,7 +80,10 @@ export function runTalk(t, { host, onQuit, onComplete }) {
     try { r = await talkTurn({ scene: t.id, lines: [...lines, { me: true, text }], words }); if (!r?.reply) throw new Error('No answer came back. Try again in a moment.'); }
     catch (e) {
       if (gone) return;
-      setBusy(false); el.remove(); error(navigator.onLine ? e.message : "You're offline. Reconnect and send it again.");
+      // A conversation the server doesn't know yet (its helper hasn't been updated since this scene was added).
+      const unknown = e.status === 400 && /unknown conversation/i.test(e.message || '');
+      setBusy(false); el.remove(); error(!navigator.onLine ? "You're offline. Reconnect and send it again."
+        : unknown ? `This conversation isn't switched on yet.${nodeId ? ' You can skip it on the path for now.' : ''}` : e.message);
       return; // the text is still in the box
     }
     if (gone) return;
@@ -147,7 +151,7 @@ export function runTalk(t, { host, onQuit, onComplete }) {
   function finish() {
     cleanup();
     const xp = Math.min(20, 5 + mine + met.size * 2);
-    onComplete({ kind: 'practice', nodeId: null, title: t.title, xp, bonus: 0, perfect: false, accuracy: mine ? Math.round((clean / mine) * 100) : 0, maxCombo: 0, ms: Date.now() - start, listen: 0, spoke,
+    onComplete({ kind: nodeId ? 'talk' : 'practice', nodeId, title: t.title, xp, bonus: 0, perfect: false, accuracy: mine ? Math.round((clean / mine) * 100) : 0, maxCombo: 0, ms: Date.now() - start, listen: 0, spoke,
       items: {}, letters: {}, missed: said.map(s => s.key), said, hits: [],
       resTitle: met.size === t.goals.length ? 'You did it all!' : 'Good conversation!', resSub: `${met.size} of ${t.goals.length} goals${said.length ? `. ${plural(said.length, 'correction')} saved to My mistakes` : ''}.` });
   }
