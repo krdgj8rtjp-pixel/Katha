@@ -199,6 +199,25 @@ const SCENES: Record<string, Scene> = {
     goals: ["Start a story (бир куни…)", "Say what happened, in order", "Say how you felt, and how it ended"],
     level: "A2",
   },
+
+  testimony: {
+    who: "Aziz, a believer and friend, at a home group from the learner's church",
+    where: "A home group evening in Osh. Aziz asks the learner to tell their story simply: where they grew up, what changed, what they believe. He shares a little of his own. Keep it warm and personal, never preachy, and never critical of other faiths. Use -ганман, -ганимда, -ди and ҳақида.",
+    goals: ["Say where you were born or grew up", "Say one thing that changed in your life", "Say simply what you believe, or ask about his story"],
+    level: "A2",
+  },
+  comfort: {
+    who: "Dilnoza, a good friend, worried because her mother is in hospital",
+    where: "A bench outside the school in Osh. Dilnoza's mother is in hospital and is stable; Dilnoza is tired and worried. She is grateful for kind words and practical help, and if the learner offers to pray she accepts warmly. Never give medical advice.",
+    goals: ["Ask what happened and how she is", "Say something encouraging", "Offer practical help, or offer to pray"],
+    level: "A2",
+  },
+  future: {
+    who: "Aziz, newly married, settling into his new home with Malika",
+    where: "Aziz and Malika's new home in Osh, a few months after the wedding. Over tea and plov, Aziz asks about the learner's plans for next year and shares his own: building a house of their own one day, and maybe a trip to Samarkand. Use -моқчи, балки, деб ўйлайман and Худо хоҳласа.",
+    goals: ["Say what you plan or want to do (-моқчиман)", "Say something you're not sure about (балки)", "Say a hope or a dream for the future"],
+    level: "A2",
+  },
 };
 
 const SYSTEM = `You play a character in a language-learning app, so an adult beginner (CEFR A1, or A2 when the scene says so) can practice everyday Uzbek.
