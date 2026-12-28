@@ -1,6 +1,6 @@
 # Katha (කතා) — learn spoken Sinhala, Spanish, Uzbek, Tamil and Swahili
 
-A Duolingo-style app for **everyday spoken Sinhala**, **Latin American Spanish**, **Uzbek** (in Cyrillic), **Sri Lankan Tamil** and **Kenyan Swahili**, aiming at CEFR **A1**.
+A Duolingo-style app for **everyday spoken Sinhala**, **Latin American Spanish**, **Uzbek** (in Cyrillic), **Sri Lankan Tamil** and **Kenyan Swahili**, aiming at CEFR **A1**, with Uzbek now continuing into **A2**.
 It's an installable web app (PWA) that runs offline, is hosted free on GitHub Pages,
 and can sync your progress across devices through a free Supabase project.
 
@@ -14,6 +14,13 @@ and can sync your progress across devices through a free Supabase project.
   - Uzbek has the fullest A1: those 10 units plus At home, Shopping & clothes, Around town, Describing, Work & free
     time, Making plans, Dates & celebrations, What happened? (the past tense) and Islam around you. About 390 words and
     phrases, 345 sentences and 19 stories.
+    **Uzbek A2** (`data/uz-a2.js`, Units 20–35) follows one story through a year in Osh: John rents a room, Aziz gets
+    married, and the friends travel to Andijan. It teaches -иш керак and мумкин, polite requests, the -ган past,
+    -а олмоқ (can), advice, чунки and -иш учун, -дан олдин / -гандан кейин, comparison and энг, -са (if), -иб,
+    -ган + noun, reported speech with деб, telling a story, sharing your faith simply, encouraging a friend, and plans
+    (about 315 words and phrases, 325 sentences, 16 stories and 16 conversations). The path shows A1 and A2 as
+    sections, and **Test into A2** is a 16-question test spread across all of A1. Like A1, the sentences were written
+    with AI and checked against published grammar, but no native speaker has reviewed them.
   - Sinhala covers A1 in 12 units: Time & days, At home, Health & help, and Past & plans complete it. Its coming-soon
     units are now A2.
   - Tamil teaches everyday spoken **Sri Lankan** Tamil (the way people talk in Jaffna), in 12 A1 units plus
@@ -44,6 +51,11 @@ and can sync your progress across devices through a free Supabase project.
     Dilnoza, Aziz and an Uzbek family for Uzbek; Kavitha, Ravi, Ammamma (grandmother) and their Muslim neighbour Fathima for Tamil;
     Neema, Baraka, Nyanya and Babu (grandparents) and Mama Neema for Swahili.
 - **Course path**: units of lessons, treasure chests, a story and a unit review per unit, plus a guidebook (tips + key phrases) for each unit.
+- **Playable stories** (`js/story.js`, a story with `play` instead of `lines`): you speak as John. Pick a reply, or
+  build it from tiles. What you choose changes what happens, and there are at least two endings. A reply that doesn't
+  fit gets the other character's "Тушунмадим" and another try. Words you say go to review. Endings found are kept as
+  claims (`end:<story>:<ending>`). Unit 20's story is the first one; the content check makes sure every branch
+  reaches an ending and every line has a voice.
 - **Find my level / Jump here?** (modelled on Duolingo): an adaptive placement test when you start a course (two right
   answers move up a unit, two misses stop it), and a 12-question test on the first lesson of any locked unit (3 lives).
   Skipped lessons are marked done but replay like new; skipped chests pay no gems; skipped words go into review, due now,
@@ -94,6 +106,7 @@ js/                                       app code — no framework, no build st
   config.js    ← your Supabase URL and key go here
 data/course.js                            the list of courses; the app reads the current one through it
 data/si.js, es.js, uz.js, ta.js, sw.js   each course's content (words, sentences, stories, units)
+data/uz-a2.js                            Uzbek A2 units (merged with uz.js in data/course.js)
 data/letters.js, uz-letters.js, ta-letters.js   letters trainers (Sinhala, Uzbek Cyrillic, Tamil)
 data/uz-extra.js                          conversation replies and word endings for the Uzbek course
 js/lang.js                                small helpers for script/language differences between courses

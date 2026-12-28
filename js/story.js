@@ -247,6 +247,7 @@ function runPlay(id, { host, onQuit, onComplete }) {
     };
     show(el);
   }
+  // A reply that didn't fit isn't scored as a mistake: the character just asks again (accuracy stays 100).
   function finish(end) {
     audio.stop();
     const replay = lessonDone(id) && !state.lessons[id]?.skipped;
@@ -261,7 +262,7 @@ function runPlay(id, { host, onQuit, onComplete }) {
     show(el);
     go.disabled = false; go.textContent = 'Finish';
     go.onclick = () => onComplete({ kind: 'story', nodeId: id, title: st.title, xp: replay ? 5 : 15, bonus: 0, perfect: misses === 0,
-      accuracy: Math.max(50, 100 - misses * 10), maxCombo: 0, ms: Date.now() - start, listen: 0, items: said, letters: {}, ending: end });
+      accuracy: 100, maxCombo: 0, ms: Date.now() - start, listen: 0, items: said, letters: {}, ending: end });
   }
 
   go.onclick = () => {
