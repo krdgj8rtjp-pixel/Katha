@@ -11,6 +11,7 @@ import * as uzLetters from './uz-letters.js';
 import * as taLetters from './ta-letters.js';
 import * as uzExtra from './uz-extra.js';
 import * as uzA2 from './uz-a2.js';
+import * as uzA1Play from './uz-a1-play.js';
 import { TALKS as uzTalks } from './uz-talk.js';
 import { uzLatin } from '../js/translit.js';
 
@@ -31,7 +32,9 @@ export const COURSES = {
   uz: {
     ...uz, ...uzLetters, ...uzExtra, id: 'uz',
     // A1 (data/uz.js) and A2 (data/uz-a2.js) are one course; units carry `level` ('A1' when it's missing).
-    LEX: { ...uz.LEX, ...uzA2.LEX }, SENT: { ...uz.SENT, ...uzA2.SENT }, STORIES: { ...uz.STORIES, ...uzA2.STORIES },
+    LEX: { ...uz.LEX, ...uzA2.LEX }, SENT: { ...uz.SENT, ...uzA2.SENT }, STORIES: { ...uz.STORIES, ...uzA1Play.STORIES, ...uzA2.STORIES },
+    // A1 playable stories (data/uz-a1-play.js) are added to the path by store.js unitPath, not written into UNITS.
+    PLAY_AT: uzA1Play.A1_PLAY,
     UNITS: [...uz.UNITS, ...uzA2.UNITS], COMING: uzA2.COMING,
     // The varied lesson mix (js/session.js): more exercise types, using CHATS and ENDINGS from data/uz-extra.js.
     mix: true, TALKS: uzTalks, faces: ['dilnoza', 'ona', 'qiz', 'aliya'],

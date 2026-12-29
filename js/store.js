@@ -278,10 +278,20 @@ export function sumLog(f) { let n = 0; for (const dev of Object.values(state.log
 // The unit's path with its conversation (if the course has one for it) placed just before the unit review.
 export const talkNodeId = (t) => 'tk_' + t.id;
 export function unitPath(u) {
+  let path = u.path;
+  // A playable story added to a unit after people had finished it (COURSE.PLAY_AT) goes right after the unit's own
+  // story. It's `added`: passed once the unit review is done, like a conversation, so nobody is sent back.
+  const play = COURSE.PLAY_AT?.[u.id];
+  if (play && !path.some(n => n.id === play)) {
+    const at = path.findIndex(n => n.type === 'story');
+    const node = { type: 'story', id: play, added: true };
+    const r = path.findIndex(n => n.type === 'review');
+    path = at >= 0 ? [...path.slice(0, at + 1), node, ...path.slice(at + 1)] : r < 0 ? [...path, node] : [...path.slice(0, r), node, ...path.slice(r)];
+  }
   const talks = (COURSE.TALKS || []).filter(t => t.unit === u.id).map(t => ({ type: 'talk', id: talkNodeId(t), talk: t }));
-  if (!talks.length) return u.path;
-  const r = u.path.findIndex(n => n.type === 'review');
-  return r < 0 ? [...u.path, ...talks] : [...u.path.slice(0, r), ...talks, ...u.path.slice(r)];
+  if (!talks.length) return path;
+  const r = path.findIndex(n => n.type === 'review');
+  return r < 0 ? [...path, ...talks] : [...path.slice(0, r), ...talks, ...path.slice(r)];
 }
 // Flat ordered list of path nodes across units.
 export function pathNodes() {
@@ -290,16 +300,17 @@ export function pathNodes() {
   return out;
 }
 // A conversation needs a connection and an account, so it never blocks the path: it counts as passed once it's
+// (Added playable stories, `n.added`, use the same rule.)
 // done, skipped, or the unit review after it is done (which also covers units finished before conversations
 // joined the path, and units unlocked by a test).
 const talkPassed = (n) => !!state.claims['skip:' + n.id] || n.unit.path.some(x => x.type === 'review' && lessonDone(x.id));
 export function nodeDone(n) {
   if (n.type === 'chest') return !!(state.claims['chest:' + n.id] || state.claims['skip:' + n.id]);
-  if (n.type === 'talk') return lessonDone(n.id) || talkPassed(n);
+  if (n.type === 'talk' || n.added) return lessonDone(n.id) || talkPassed(n);
   return lessonDone(n.id);
 }
 export const nodeSkipped = (n) => (n.type === 'chest' ? !state.claims['chest:' + n.id] && !!state.claims['skip:' + n.id]
-  : n.type === 'talk' ? !lessonDone(n.id) && talkPassed(n) : !!state.lessons[n.id]?.skipped);
+  : n.type === 'talk' || n.added ? !lessonDone(n.id) && talkPassed(n) : !!state.lessons[n.id]?.skipped);
 export function skipTalk(n) { if (!state.claims['skip:' + n.id]) { state.claims['skip:' + n.id] = Date.now(); save(); } }
 // Skipping ahead (placement test or "Jump here?"): everything before unit `ui` counts as done, but
 // skipped chests pay no gems, skipped lessons replay like new, and the words go into review, due now.

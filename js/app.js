@@ -285,7 +285,7 @@ function mountLearn() {
     if (n.type === 'story') sub = STORIES[n.id].blurb;
     if (n.type === 'review') sub = 'Practice everything in this unit';
     if (n.type === 'chest') sub = skipped ? 'Skipped — you jumped past this one' : done ? 'Already opened' : 'Finish the lessons before it to open';
-    else if (skipped) sub = `${sub ? sub + ' · ' : ''}Skipped — play it any time`;
+    else if (skipped) sub = `${sub ? sub + ' · ' : ''}${n.added ? 'New — play it any time' : 'Skipped — play it any time'}`;
     const fresh = !done || skipped;
     const xp = n.type === 'story' ? (fresh ? 15 : 5) : n.type === 'review' ? (fresh ? 20 : 10) : (fresh ? 10 : 5);
     const pop = document.createElement('div');

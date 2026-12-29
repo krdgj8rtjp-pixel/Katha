@@ -145,6 +145,20 @@ for (const C of Object.values(COURSES)) {
     }
     console.log(`${C.name} conversations: ${C.TALKS.length}`);
   }
+  // Playable stories added to existing units (PLAY_AT, inserted by store.js unitPath): real unit, real playable
+  // story, not also written into the unit's path, and used once.
+  if (C.PLAY_AT) {
+    const used = new Set();
+    for (const [uid, sid] of Object.entries(C.PLAY_AT)) {
+      const at = tag + `PLAY_AT ${uid}: `;
+      const u = UNITS.find(x => x.id === uid);
+      if (!u) err(at + 'no such unit');
+      if (!STORIES[sid]?.play) err(at + `${sid} isn't a playable story`);
+      if (u?.path.some(n => n.id === sid)) err(at + `${sid} is already in the unit's path`);
+      if (used.has(sid)) err(at + `${sid} is used twice`); used.add(sid);
+      own('node', sid);
+    }
+  }
   const words = Object.keys(LEX).length, sents = Object.keys(SENT).length;
   console.log(`${C.name}: ${words} words/chunks, ${sents} sentences, ${Object.keys(STORIES).length} stories${C.ALL_LETTERS ? `, ${C.ALL_LETTERS.length} letters` : ''}`);
   if (UNITS.some(u => u.level)) console.log(`${C.name} levels: ${[...new Set(lv)].map(x => `${x} ${lv.filter(y => y === x).length} units`).join(', ')}; ${Object.values(STORIES).filter(st => st.play).length} playable stories`);
